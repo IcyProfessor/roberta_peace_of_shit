@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+
+.env
+.env.*
+!.env.example
+
+*.session*
+tdata/
+
+*.db
+*.sqlite*
+*.log
+
+ORIGINAL_UPLOADS/
+*.zip
