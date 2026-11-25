@@ -15,3 +15,32 @@ tdata/
 
 ORIGINAL_UPLOADS/
 *.zip
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+*.session*
+tdata/
+*.db
+*.db-*
+*.sqlite*
+*.log
+/data/
+/logs/
+SOURCE_MATERIALS/
+ORIGINAL_UPLOADS/
+PRIVATE_SOURCES/
+*.zip
+# Internal knowledge/requirements: publish only with school approval
+# Derived guidance is included for the authorized private delivery; raw sources stay excluded.
+!knowledge/consultation_playbook.jsonl
+# Public website tariff snapshot authorized for project delivery
+!knowledge/product_catalog.json
+*.transport.lock
+/dist/
