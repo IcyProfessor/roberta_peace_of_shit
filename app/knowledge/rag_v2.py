@@ -30,9 +30,24 @@ FTS_DB = ARTIFACTS / "fts.sqlite3"
 MODEL, VARIANT, DIMENSION = "text-embedding-3-large", "C", 3072
 ROUTE_DEFAULT = "https://api.a6api.vip/v1"
 LAB_ROOT = ROOT / "EdPalm_RAG_Lab" / "EdPalm_RAG_Lab"
-if str(LAB_ROOT) not in sys.path:
-    sys.path.insert(0, str(LAB_ROOT))
-from raglab import core as _lab_core
+import importlib.util
+
+
+def _load_lab_core():
+    """Import raglab.core by file path WITHOUT polluting sys.path.
+
+    Inserting LAB_ROOT into sys.path made the Lab's own `scripts` package
+    shadow the project `scripts` package (test ImportError) and created a
+    hard production dependency on the lab folder layout.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "edpalm_raglab_core", LAB_ROOT / "raglab" / "core.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_lab_core = _load_lab_core()
 
 
 def _sha(text: str) -> str:

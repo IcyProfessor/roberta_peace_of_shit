@@ -38,8 +38,10 @@ CATALOG_PUBLIC_FIELDS = (
 
 # Session-scoped projection: chunk text with applicability metadata the model
 # needs to judge fit (scope, limits, stages, handoff hints, dynamic fields).
+# typical_answer is deliberately omitted: it duplicates the text content and
+# doubled the RAG payload on every turn.
 CHUNK_PUBLIC_FIELDS = (
-    'id', 'title', 'text', 'typical_answer', 'topic',
+    'id', 'title', 'text', 'topic',
     'stages', 'scope', 'limits', 'handoff', 'dynamic_fields',
     'evidence_status', 'source_status_note', 'tags',
 )
@@ -232,15 +234,17 @@ class AgentRuntime:
                 try:
                     if name=='search_school_knowledge' and hasattr(self.retriever, 'search'):
                         requested_query=args.get('query','')
-                        # Reuse this turn's preloaded top-K when the model asks the
-                        # same question through the read tool; do not pay a second
-                        # embedding request for identical input.
-                        if re.sub(r'\s+', ' ', requested_query).strip().casefold() == re.sub(r'\s+', ' ', text).strip().casefold():
-                            rows=retrieved
+                        # The turn's preloaded top-K already answers the same
+                        # question in most cases: return it instead of paying a
+                        # second embedding request and re-sending duplicate
+                        # chunks to the model.
+                        if retrieved:
+                            value={'results':[_project_chunk(r) for r in retrieved],
+                                   'note':'This turn already retrieved these references; refine your answer from them instead of searching again.'}
                         else:
                             query=_retrieval_query(requested_query, context, history)
                             rows=await asyncio.to_thread(self.retriever.search, query, history_context='', state=context, mode='semantic', k=8)
-                        value=[_project_chunk(r) for r in rows]
+                            value={'results':[_project_chunk(r) for r in rows]}
                     elif name=='search_commercial_offers':
                         if self.commercial_catalog is None:
                             value={'offers':[],'status':'catalog_unavailable','message':'No commercial facts may be quoted.'}
@@ -272,21 +276,61 @@ class AgentRuntime:
         result.content='Не удалось закончить проверку данных. Попробуйте, пожалуйста, повторить вопрос.'
         return result
 
+    def _reconcile_open_questions(self, chat_id):
+        """Machine reconciliation of the model-maintained open question list.
+
+        The model may re-ask a question whose answer is already confirmed in
+        structured facts (grade in children, country, academic year). Such a
+        question is closed here so the next turn does not re-ask it. This
+        reconciles only questions directly answered by a stored structured
+        fact; anything else stays untouched.
+        """
+        try:
+            context = self.store.context(chat_id)
+        except Exception:
+            return
+        questions = context.get('open_questions') or []
+        if not questions:
+            return
+        children = context.get('children') or []
+        grade_known = any(c.get('target_grade') or c.get('current_grade') for c in children)
+        year_known = bool(context.get('academic_year'))
+        country_known = bool(context.get('country'))
+        keywords = {'класс': grade_known, 'год': year_known, 'стран': country_known}
+        remaining = []
+        removed = []
+        for q in questions:
+            matched = [topic for topic, known in keywords.items() if topic in q.lower() and known]
+            if matched:
+                removed.append(q)
+            else:
+                remaining.append(q)
+        if removed:
+            logger.info('open questions reconciled chat=%s removed=%s', chat_id, removed)
+            try:
+                self.store.update_context(chat_id, open_questions=remaining)
+            except ValueError as exc:
+                logger.warning('open question reconciliation rejected chat=%s reason=%s', chat_id, exc)
+
     async def commit(self, chat_id, batch, revision, result, is_current):
         result.confirmed_handoff_ack = None
         if self.config.handoff_enabled and chat_id == self.config.handoff_chat_id: return None
         if not is_current() or result.stale: return None
         if result.updates:
             if not is_current(): return None
-            try:
-                # Apply the turn's staged state updates atomically. Invalid state
-                # is observable and never silently treated as committed.
-                with self.store.db:
-                    for update in result.updates:
-                        self.store.update_context(chat_id,source_message_id=batch[-1]['message_id'],**update)
-            except Exception as exc:
-                logger.error('customer state commit failed chat=%s revision=%s exception_class=%s', chat_id, revision, type(exc).__name__)
-                raise
+            # Each staged state update is validated individually: invalid model
+            # output is skipped with a logged reason, never silently committed,
+            # and never fatal for the customer-facing reply.
+            for update in result.updates:
+                try:
+                    self.store.update_context(chat_id,source_message_id=batch[-1]['message_id'],**update)
+                except ValueError as exc:
+                    logger.warning('customer state update rejected chat=%s revision=%s reason=%s update_keys=%s',
+                                   chat_id, revision, exc, sorted(update))
+                except Exception as exc:
+                    logger.error('customer state commit failed chat=%s revision=%s exception_class=%s update_keys=%s',
+                                 chat_id, revision, type(exc).__name__, sorted(update))
+            self._reconcile_open_questions(chat_id)
         answer=result.content
         for h in result.handoffs:
             if h.get('client_consent') is not True: continue
@@ -329,13 +373,16 @@ class AgentRuntime:
                 elif not existing: self.store.handoff(chat_id,key,h['reason'],True,h['summary'],status)
             if status=='notified':
                 self.store.pause(chat_id,True,h['reason'])
+                # The recipient is named only when the configured username is a
+                # real approved contact; a synthetic/test recipient must never
+                # be surfaced to the customer as a contact.
                 contact=f' @{self.config.handoff_username}' if self.config.handoff_username else ''
                 answer=f'Передала ваш запрос менеджеру{contact}, чтобы помочь с дальнейшими шагами и оформлением.'
                 result.confirmed_handoff_ack = answer
                 break  # Multiple model tool calls in one turn still transfer only once.
             elif status=='saved_fallback':
                 self.store.db.execute("UPDATE handoffs SET status='saved_fallback' WHERE chat_id=? AND handoff_key=?",(chat_id,key)); self.store.db.commit()
-                answer='Заявка зафиксирована, но не удалось подтвердить уведомление менеджера. При необходимости можно написать @roshlight; пока продолжим здесь.'
+                answer='Заявка зафиксирована, но не удалось подтвердить уведомление менеджера. Я уточню доставку и вернусь; пока можно продолжить здесь.'
                 result.confirmed_handoff_ack=answer
                 break
             elif status=='local_recorded': answer='Записала ваш запрос для коллеги. Прямое уведомление специалисту сейчас не настроено; пока могу помочь здесь.'

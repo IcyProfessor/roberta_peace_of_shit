@@ -31,7 +31,10 @@ async def test_saved_fallback_does_not_pause_or_claim_notification():
     result=AgentResult('draft',handoffs=[{'reason':'help','summary':'short','client_consent':True}])
     reply=await runtime.commit(1,[{'message_id':1}],1,result,lambda:True)
     assert store.rows('SELECT status FROM handoffs')==[{'status':'saved_fallback'}]
-    assert not store.state(1)['bot_paused'] and 'уведом' in reply and '@roshlight' in reply
+    assert not store.state(1)['bot_paused'] and 'уведом' in reply
+    # No hardcoded fallback contact: an unconfirmed route must not surface a
+    # username the operator did not confirm for this outcome.
+    assert '@roshlight' not in reply
     assert 'Передала' not in reply
 
 
