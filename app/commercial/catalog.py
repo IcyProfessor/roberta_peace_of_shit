@@ -12,9 +12,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-DEFAULT_CATALOG = (Path(__file__).resolve().parents[2] / "EdPalm_RAG_Lab" /
-                   "EdPalm_RAG_Lab" / "edpalm_rag_v1" / "edpalm_rag_v1" /
-                   "commercial_data.json")
+DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / "knowledge" / "commercial" / "catalog.json"
 COLLECTIONS = ("offers", "promotions", "payment_plans", "matcapital_policies")
 
 
