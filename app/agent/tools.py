@@ -46,7 +46,15 @@ COMMERCIAL_TOOL['function']['description'] = ('Find current verified, exactly ap
 # lookup are prepared by the application before generation; model-authored state
 # remains a proposal validated and committed by Python.
 TURN_SUBMISSION_TOOL = tool('submit_turn', {
-    'reply': {'type':'string','minLength':1,'maxLength':6000},
+    'reply': {
+        'type':'string','minLength':1,'maxLength':6000,
+        'description': (
+            'Natural, warm, conversational Telegram reply in Russian (feminine gender when speaking in first person). '
+            'Write like a competent EdPalm manager, not an encyclopedia or disclaimer report: state verified product facts '
+            'directly in your own words, never introduce yourself as an AI unless asked, do not dump internal sales stages '
+            'or a list of limitations after every advantage, and answer the current message directly.'
+        ),
+    },
     'state_patch': {
         'type':'object',
         'properties': {
@@ -57,8 +65,8 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
             'readiness': {'type':'string','enum':['unknown','exploring','comparing','selected','ready_to_buy','declined']},
             'lead_temperature': {'type':'string','enum':['cold','warm','hot','support']},
             'lead_urgency': {'type':'string','enum':['low','normal','high']},
-            'last_customer_intent': {'type':'string','maxLength':500},
-            'next_step': {'type':'string','maxLength':500},
+            'last_customer_intent': {'type':['string','null'],'maxLength':500},
+            'next_step': {'type':['string','null'],'maxLength':500},
             'open_questions': {'type':'array','items':S,'maxItems':20,'description':'Unresolved questions or missing scope facts that affect offer selection, pricing or enrollment (e.g. country/market, confirmed last completed grade/documents, exact price for the grade and year). Add newly identified gaps; existing unresolved ones are merged automatically.'},
             'resolved_open_questions': {'type':'array','items':S,'maxItems':20,'description':'Exact open questions from customer_state.open_questions that the customer answered in this turn.'},
             'objections': {'type':'array','items':{'type':'object','properties':{'text':S,'status':{'type':'string','enum':['open','answered','returned']}},'required':['text','status'],'additionalProperties':False},'maxItems':20},

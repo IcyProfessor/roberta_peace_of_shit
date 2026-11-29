@@ -73,6 +73,24 @@ def test_validate_claims_counterexamples(text, selected, expected):
     assert validate_claims(text, selected) is expected
 
 
+@pytest.mark.parametrize("greeting", [
+    "Добрый вечер",
+    "Доброе утро!",
+    "Доброго утра!",
+    "Доброго дня",
+    "Доброго вечера!",
+    "Здравствуйте",
+    "Привет!",
+    "Спасибо большое!",
+])
+def test_greeting_variants_skip_retrieval(greeting):
+    assert _needs_retrieval(greeting, []) is False
+
+
+def test_short_substantive_question_triggers_retrieval():
+    assert _needs_retrieval("А сколько?", [{"role": "user", "content": "Расскажите про Классный"}]) is True
+
+
 def test_handoff_consent_evidence_distinguishes_intent_and_consent():
     assert _handoff_consent_evidence("Подключите живого менеджера", []) is True
     assert _handoff_consent_evidence("Давайте оформлять, что делать?", []) is True
