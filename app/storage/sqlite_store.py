@@ -119,27 +119,21 @@ class SQLiteStore:
         if 'stage' in facts and facts['stage'] not in ('entry','qualification','needs','recommendation','objection','decision','handoff','service','closed_won','closed_lost'): raise ValueError('Invalid stage')
         if 'request_kind' in facts and facts['request_kind'] not in ('sales','support','information','complaint','mixed'): raise ValueError('Invalid request kind')
         if 'readiness' in facts and facts['readiness'] not in ('unknown','exploring','comparing','selected','ready_to_buy','declined'): raise ValueError('Invalid readiness')
-        if 'last_customer_intent' in facts and (not isinstance(facts['last_customer_intent'],str) or len(facts['last_customer_intent'])>500): raise ValueError('Invalid last customer intent')
-        if 'next_step' in facts and (not isinstance(facts['next_step'],str) or len(facts['next_step'])>500): raise ValueError('Invalid next step')
-        if 'open_questions' in facts:
-            v=facts['open_questions']
-            if not isinstance(v,list) or len(v)>20 or any(not isinstance(x,str) or len(x)>300 for x in v): raise ValueError('Invalid open questions')
-            facts['open_questions_json']=json.dumps(v,ensure_ascii=False); facts.pop('open_questions')
-        if 'resolved_open_questions' in facts:
-            resolved=facts.pop('resolved_open_questions')
-            if not isinstance(resolved,list) or len(resolved)>20 or any(not isinstance(x,str) or len(x)>300 for x in resolved): raise ValueError('Invalid resolved open questions')
-            existing=json.loads(self.db.execute('SELECT open_questions_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '[]')
-            remaining=[q for q in existing if not any(q.casefold().strip()==r.casefold().strip() for r in resolved)]
-            facts['open_questions_json']=json.dumps(remaining,ensure_ascii=False)
-        if 'open_questions' in facts:
-            v=facts['open_questions']
-            if not isinstance(v,list) or len(v)>20 or any(not isinstance(x,str) or len(x)>300 for x in v): raise ValueError('Invalid open questions')
+        if 'last_customer_intent' in facts and facts['last_customer_intent'] is not None and (not isinstance(facts['last_customer_intent'],str) or len(facts['last_customer_intent'])>500): raise ValueError('Invalid last customer intent')
+        if 'next_step' in facts and facts['next_step'] is not None and (not isinstance(facts['next_step'],str) or len(facts['next_step'])>500): raise ValueError('Invalid next step')
+        if 'open_questions' in facts or 'resolved_open_questions' in facts:
             existing=json.loads(self.db.execute('SELECT open_questions_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '[]')
             merged=list(existing)
-            for q in v:
-                if not any(q.casefold().strip()==e.casefold().strip() for e in merged): merged.append(q)
+            if 'open_questions' in facts:
+                v=facts.pop('open_questions')
+                if not isinstance(v,list) or len(v)>20 or any(not isinstance(x,str) or len(x)>300 for x in v): raise ValueError('Invalid open questions')
+                for q in v:
+                    if not any(q.casefold().strip()==e.casefold().strip() for e in merged): merged.append(q)
+            if 'resolved_open_questions' in facts:
+                resolved=facts.pop('resolved_open_questions')
+                if not isinstance(resolved,list) or len(resolved)>20 or any(not isinstance(x,str) or len(x)>300 for x in resolved): raise ValueError('Invalid resolved open questions')
+                merged=[q for q in merged if not any(q.casefold().strip()==r.casefold().strip() for r in resolved)]
             facts['open_questions_json']=json.dumps(merged,ensure_ascii=False)
-            facts.pop('open_questions')
         if 'recommendation' in facts:
             v=facts.pop('recommendation')
             if not isinstance(v,dict) or set(v)-{'child_label','primary_tariff','alternative_tariff','reason'} or any(not isinstance(x,str) or len(x)>500 for x in v.values()): raise ValueError('Invalid recommendation')

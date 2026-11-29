@@ -1,0 +1,135 @@
+{
+  "captured_at": "2026-11-29T18:52:38Z",
+  "sources": [
+    {
+      "source_id": "PW_EDPALM_MAIN",
+      "url": "https://www.edpalm-school.online/",
+      "market": "INTL",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 10000000,
+      "sha256": "23c4f260383b6867629dae1cfd04c1134cc5b38b9188dbe1b5e2211e1ca39e92",
+      "error": null,
+      "structured_cards_parsed": 54,
+      "observed_rub_amounts_sample": [],
+      "observed_usd_amounts_sample": [
+        "110",
+        "120",
+        "150",
+        "180",
+        "200",
+        "220",
+        "260",
+        "300",
+        "320",
+        "350",
+        "360",
+        "920"
+      ]
+    },
+    {
+      "source_id": "PW_HSS_MAIN",
+      "url": "https://hss.center/",
+      "market": "RU",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 345178,
+      "sha256": "2899e5e2f303d6ba39bcc29604d31eb3b2fb70db36b02c00efdac8ba2fd83a3b",
+      "error": null,
+      "structured_cards_parsed": 0,
+      "observed_rub_amounts_sample": [
+        "4500"
+      ],
+      "observed_usd_amounts_sample": []
+    },
+    {
+      "source_id": "PW_HSS_GRADUATES",
+      "url": "https://hss.center/graduates",
+      "market": "RU",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 245780,
+      "sha256": "6579c1400b6d616c044a33a0bc9264d859692a570112094e8dd9a5ea4848ae6b",
+      "error": null,
+      "structured_cards_parsed": 0,
+      "observed_rub_amounts_sample": [
+        "125000",
+        "150000",
+        "250000",
+        "27000"
+      ],
+      "observed_usd_amounts_sample": [
+        "10",
+        "11"
+      ]
+    },
+    {
+      "source_id": "PW_HSS_PERSONAL",
+      "url": "https://hss.center/personal",
+      "market": "RU",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 201049,
+      "sha256": "0f8a351c4fc18bcd1e652f5a84adba9c30145f9acb0922cd12f8db9030ef1fb2",
+      "error": null,
+      "structured_cards_parsed": 0,
+      "observed_rub_amounts_sample": [
+        "250000"
+      ],
+      "observed_usd_amounts_sample": [
+        "10",
+        "11"
+      ]
+    },
+    {
+      "source_id": "PW_HSS_DIGITAL",
+      "url": "https://hss.center/digital-school",
+      "market": "RU",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 349797,
+      "sha256": "df6fb51f69f45167a60773775ff566b0084085b0977bfc16ce2f13a3358c5fa3",
+      "error": null,
+      "structured_cards_parsed": 0,
+      "observed_rub_amounts_sample": [],
+      "observed_usd_amounts_sample": [
+        "10",
+        "11"
+      ]
+    },
+    {
+      "source_id": "PW_HSS_ATTESTATION",
+      "url": "https://hss.center/online-attestation",
+      "market": "RU",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 269855,
+      "sha256": "2f4797acc9f084066cf85fa28378b4fd2fe25a5cfc247d6baf27becbe74a30e0",
+      "error": null,
+      "structured_cards_parsed": 0,
+      "observed_rub_amounts_sample": [],
+      "observed_usd_amounts_sample": [
+        "10",
+        "11",
+        "39"
+      ]
+    },
+    {
+      "source_id": "PW_HSS_CORRESPONDENCE",
+      "url": "https://hss.center/correspondence",
+      "market": "RU",
+      "captured_at": "2026-11-29T18:52:38Z",
+      "http_status": 200,
+      "bytes": 218746,
+      "sha256": "5bdf63e347d409455e92dff66855003b02b7bb5c5e1b243856d3e1ac93f03b60",
+      "error": null,
+      "structured_cards_parsed": 0,
+      "observed_rub_amounts_sample": [],
+      "observed_usd_amounts_sample": [
+        "10",
+        "11"
+      ]
+    }
+  ],
+  "intl_cards_count": 54
+}

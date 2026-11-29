@@ -1,56 +1,52 @@
 # Rescue Requirements Matrix (V2.1)
 
-Статус: живой аудит, обновляется по ходу работ. Требование → источник → место реализации → дефект → изменение → проверка.
+Статус: актуальная матрица трассировки требований ТЗ спасения и независимого аудита.
+Требование → источник → место реализации → дефект → изменение → проверка / фактический результат.
 
-## P0 — поведение продавца
+## 1. Поведение продавца и методология продаж (P0)
 
-| Требование | Источник | Место | Дефект | Изменение | Проверка |
+| Требование | Источник | Место реализации | Дефект в исходном V2 | Изменение в V2.1 | Проверка и результат |
 |---|---|---|---|---|---|
-| Полная sales policy в system prompt | ТЗ §4; RAG-пакет system_prompt.md | prompts/system.md | 3534 симв., роль «ассистента», нет рекомендаций/возражений/next steps | Новый канонический промпт V2.1 (~5.5КБ) из 3 источников | Live replay 2026-11-29 (reports/main-regression.json): рекомендация на ходу 4, сравнение тарифов, работа с возражениями. **Не принят**: готовность оформить не привела к передаче; state частично расходится с ответами; 215K входных токенов на 9 ходов — слишком дорого |
-| stage/readiness/request_kind в state | ТЗ §5 | sqlite_store.py + tools.py | Только legacy cold/warm/hot | Поля + JSON-колонки objections/open_questions, миграция | Юнит-тест миграции (пройден) |
-| Retrieval-запрос из намерения+фактов | ТЗ §6 | runtime.py | Склейка history[-6:] любых ролей | `_retrieval_query`: факты+цель, анафоры через state | Локальный тест (пройден) |
-| Метаданные чанков модели | ТЗ §6 | runtime.py | Только id/text/title/provenance | `_project_chunk`: scope, limits, stages, handoff, dynamic_fields | Контракт-тест (пройден) |
-| Приветствие без retrieval | ТЗ §12 | runtime.py | 8 чанков на «Добрый вечер» | `_needs_retrieval` фильтр | Локальный + контракт-тест (пройден) |
-| Готовность оформить = согласие на передачу | ТЗ §9; handoff_rules.md | prompts/system.md + tools.py | Бот спрашивал «Передать?» на «Давайте оформлять» | Policy + replay: хода 9 → `request_human_handoff`, mock-получатель получил карточку (976 симв.), stage=handoff, readiness=ready_to_buy | **Live replay (instrumented) прошёл полный цикл** |
-| Тестовый маршрут не выдаёт реальный контакт | ТЗ §4/§9 | runtime.py, replay-скрипт | Бот написал «@roshlight» при тестовом получателе | `handoff_username=None` в тестовом replay; fallback-текст без захардкоженного контакта | Требуется повторный replay |
-| Открытый вопрос закрывается при подтверждении факта | ТЗ §5 | runtime.py `_reconcile_open_questions` | «В какой класс?» оставался открытым после ответа «в восьмой» | Машинная компенсация: вопрос с «класс»/«год»/«стран» закрывается, если факт подтверждён | Локально реализовано; требуется повторный replay |
-| Lab-путь не должен затенять проектные пакеты | ТЗ §6 | rag_v2.py | `sys.path.insert(LAB_ROOT)` → `scripts` лаборатории затенял проектный `scripts` (ImportError тестов) | Точечный импорт `raglab.core` через importlib, без sys.path | 45 passed на полной выборке |
-| Состояние переживает рестарт/смену/несколько детей | ТЗ §5 | sqlite_store.py | — | Проверено скриптом check_state_reliability.py | **6/6 PASS** |
-| Инвалидное обновление state не роняет ответ | ТЗ §2 | runtime.py commit | ValueError от модели ронял весь ход | Построчная валидация: invalid skip с логом, валидные применяются | Live replay дошёл до конца после фикса |
-| Молчаливое подавление ошибок state | ТЗ §2 | runtime.py commit | `except Exception: pass` | Атомарный commit пачки + логирование + raise | Требуется тест |
-| Длина истории | ТЗ §12 | runtime.py | 30 сообщений раздували каждый вызов | Сокращено до последних 8 | Требуется замер в новом replay |
+| Канонический system prompt продавца | ТЗ §4; `system_prompt.md` RAG-пакета | `prompts/system.md` | Урезанный промпт «ассистента» (3534 симв., 1–3 предложения) | Полный канонический промпт V2.1 (~10.3 КБ): рекомендация на достаточности, ценность прежде оговорок, работа с возражениями, запрет повторов проигнорированных вопросов/CTA | Live replay `reports/main-regression-v4.json`, `docs/main_regression_v21_report.md` + 7 независимых диалогов `reports/sales_dialogue_eval.jsonl` |
+| Своевременная рекомендация тарифа на 4-м ходу (до прямого вопроса о тарифах) | ТЗ §4, §10; Аудит P0 | `prompts/system.md`, `app/agent/tools.py` (`submit_turn`) | На 4-м ходу бот начинал с ограничений/гостевого урока и не рекомендовал тариф до 5-го хода | Правило достаточности + структура ответа: первое же предложение называет рекомендуемый тариф («Классный») и его ценность для задачи семьи | В `main-regression-v4.json` на ходу 4: первое предложение рекомендует «Классный», `state_after.recommendation.primary_tariff = "Классный"` |
+| Возражение «дорого» без известной цены | Аудит P0 | `prompts/system.md` | Автоматический уход в более дешёвый тариф без выяснения бюджета/сравнения | Разъяснение компромисса по сопровождению + уточнение ориентира бюджета и рынка | Проверено в ходе 6 главного диалога и в сценарии `S6_price_objection_and_documents` |
+| Уважение отказа и приоритет жалобы/поддержки | ТЗ §4, §9 | `prompts/system.md`, `app/agent/runtime.py` | — | Отказ останавливает подбор без скидочного дожима; жалоба на оплату немедленно передаётся специалисту без продажи | Сценарии `S2_explicit_refusal_no_push` (PASS) и `S7_payment_complaint_support_first` (PASS) |
 
-## P0 — коммерческий слой
+## 2. Состояние диалога и воронка (P0)
 
-| Требование | Источник | Место | Дефект | Изменение | Проверка |
+| Требование | Источник | Место реализации | Дефект в исходном V2 | Изменение в V2.1 | Проверка и результат |
 |---|---|---|---|---|---|
-| Каталог в рабочей директории | ТЗ §7 | app/commercial/catalog.py | Чтение из EdPalm_RAG_Lab | DEFAULT_CATALOG → knowledge/commercial/catalog.json; копия валидна (8 наблюдений, 0 offers) | Загрузка + тесты (пройдено) |
-| Парсер публичных страниц | ТЗ §7.1 | — (не реализован) | — | Доступность источников проверена: edpalm-school.online → 200, hss.center → 200. Реализация парсера — следующая задача | — |
-| Исправленный validate_claims | ТЗ §7.3 | catalog.py | 4 воспроизводимых дефекта | Исправлены: float, $-захват, «50 тысяч рублей», месячные, тариф/валюта | **11/11 контрпримеров пройдены** (scripts/check_validate_claims.py) |
-| Парсер реальных источников | ТЗ §7.1 | scripts/update_commercial_catalog.py | Ручной установщик | Планируется: fetch/parse/validate | — |
+| Merge-семантика `objections` (нерешённые возражения не теряются) | ТЗ §5; Аудит P0 | `app/storage/sqlite_store.py` | Массив `objections_json` перезаписывался целиком (после хода 6 из 4 возражений оставалось 1) | Merge-обновление: новые возражения добавляются, существующие обновляют статус, закрытие — только явным `status='answered'` | `test_objections_merge_preserves_unresolved_across_turns` (PASS); в `main-regression-v4.json` возражения растут `1 → 2 → 3 → 3` без потерь |
+| Merge-семантика `open_questions` и `resolved_open_questions` | ТЗ §5; Аудит P0 | `app/storage/sqlite_store.py`, `app/agent/runtime.py` | `open_questions` оставался пустым или перезаписывался старым блоком | Merge новых открытых вопросов + явное удаление через `resolved_open_questions` + машинная реконсиляция `_reconcile_open_questions` при подтверждении факта | `test_open_questions_merge_and_explicit_resolution` (PASS); в `main-regression-v4.json` `open_questions` заполняется (`1 → 3 → 2 → 3 → 4`) |
+| Сохранение `recommendation`, `handoff_consent`, `lead_urgency` | ТЗ §5, §9; Аудит P0 | `app/storage/sqlite_store.py`, `app/agent/runtime.py` | Срочность «прямо сейчас» терялась (`normal`), рекомендация не сохранялась в `chat_state`, согласие не отделялось | Колонки `recommendation_json`, `handoff_consent`; детерминированная запись `lead_urgency='high'` по тексту клиента; персистентность после рестарта | `test_submit_turn_single_call_saves_recommendation_urgency_and_hot_handoff` (PASS), `scripts/check_state_reliability.py` (6/6 PASS) |
+| Построчная валидация обновлений state без падения ответа | ТЗ §2, §5 | `app/agent/runtime.py` (`commit`) | `except Exception: pass` скрывал ошибки либо ронял весь ход при невалидном enum от модели | Валидация каждого обновления с `logger.warning` и сохранением всех валидных полей | Проверено в live replay и unit-тестах |
 
-## P0 — RAG-интеграция
+## 3. Агентный цикл и расход токенов (P0/P1)
 
-| Требование | Источник | Место | Дефект | Изменение | Проверка |
+| Требование | Источник | Место реализации | Дефект в исходном V2 | Изменение в V2.1 | Проверка и результат |
 |---|---|---|---|---|---|
-| Асинхронный embedding | ТЗ §6 | runtime.py | Синхронный requests.post блокирует event loop | `asyncio.to_thread` вокруг retrieval | Требуется тест 2 чатов параллельно |
-| Число чанков из manifest | ТЗ §6 | rag_v2.py:66 | Hard-coded 109/108 | Планируется | — |
-| Кэширование векторной матрицы | ТЗ §6 | rag_v2.py | Полная проверка индекса на каждый запрос | Кэш `_cached_matrix` после первой загрузки; integrity-проверки остаются при первой загрузке | Требуется тест |
-| Дубликат close в replay-скрипте | — | scripts/run_main_regression.py | llm.close() внутри цикла | Исправлено | Прогон завершился корректно |
+| Одновызовная структурированная генерация (`1 ход = 1 вызов LLM`) | ТЗ §3, §5, §12; Аудит P0 | `app/agent/tools.py` (`submit_turn`), `app/agent/runtime.py` | 21 вызов LLM на 9 ходов (234 557 входных токенов; 62% — повторные вызовы в цикле инструментов) | Инструмент `submit_turn` возвращает `reply + state_patch + recommendation + handoff_proposal` за 1 вызов; prelookup RAG и коммерции выполняется приложением до генерации | **9 вызовов на 9 ходов** в `main-regression-v4.json` (**83 503 вх. токенов, −64.4%**); **14 вызовов на 14 ходов** в 7 сценариях приёмки |
+| Пропуск embedding/RAG на чистых приветствиях и подтверждениях | ТЗ §6, §12 | `app/agent/runtime.py` (`_needs_retrieval`) | На «Добрый вечер» вызывался embedding и передавалось 8 чанков | `_needs_retrieval` пропускает приветствия/краткие подтверждения (`retrieval_status='skipped'`) | В `main-regression-v4.json` ход 1: 0 векторных вызовов, 4196 токенов в 1 вызов |
+| Устранение дубля `typical_answer` в проекции чанков | ТЗ §12; Аудит п.3 | `app/agent/runtime.py` (`CHUNK_PUBLIC_FIELDS`) | В каждый ход передавались и `text`, и `typical_answer` (~20 КБ) | Оставлен `text` + полные метаданные применимости (`scope`, `limits`, `stages`, `handoff`, `dynamic_fields`, `evidence_status`) | Размер `state_and_rag` снижен на ~30% без потери метаданных |
 
-## Пункт 3 ТЗ: расклад входных токенов (instrumented replay)
+## 4. Handoff и квалификация (P0)
 
-| Компонент | До | После | Изменение |
-|---|---|---|---|
-| Входные токены (9 ходов) | 234 557 | **200 487** | **−15%** |
-| state_and_rag payload/ход | ~20K симв. | ~14K симв. | −30% (убран typical_answer-дубль) |
-| Embedding-вызовы | 10 | 8 | −2 (превью-повтор устранён) |
-| Дубль tool_results (ходы 3–4) | 19 402–19 459 симв. | 13 871–13 871 | повторная выдача заменена на reuse-превью |
+| Требование | Источник | Место реализации | Дефект в исходном V2 | Изменение в V2.1 | Проверка и результат |
+|---|---|---|---|---|---|
+| Разделение intent и consent, проверка по тексту клиента | ТЗ §9; Аудит P0 | `app/agent/runtime.py` (`_handoff_consent_evidence`) | Модель сама декларировала `client_consent` или переспрашивала разрешение на «Давайте оформлять» | `_handoff_consent_evidence` проверяет прямой запрос человека/оформления в тексте клиента либо явное подтверждение после предложения передачи; `handoff_consent` персистится отдельно | `test_handoff_consent_evidence_distinguishes_intent_and_consent` (PASS) |
+| Детерминированный `lead_temperature='hot'` при `ready_to_buy` | ТЗ §5; Аудит P0 | `app/agent/runtime.py` (`commit`) | При `ready_to_buy` модель могла оставить `warm` | Машинное правило в `commit`: `readiness == 'ready_to_buy'` → `lead_temperature = 'hot'` | В `main-regression-v4.json` ход 9: `temp=hot, readiness=ready_to_buy, stage=handoff` |
+| Полнота карточки менеджера и гигиена тестового контакта | ТЗ §9; Аудит P0 | `app/agent/runtime.py` (`commit`) | В карточке терялись срочность, основная рекомендация и открытые возражения; в fallback был захардкожен `@roshlight` | Карточка включает потребность, детей/классы, `Срочность: high`, `Готовность: ready_to_buy`, открытые возражения и рекомендацию с причиной; захардкоженный fallback-контакт убран | Карточка (1401 симв.) проверена в `main-regression-v4.json` и `tests/test_v21_rescue_regressions.py` |
 
-**Остающийся объём** — структурный: system prompt 8277 + tools_schema 4606 + state ~14000 × 21 вызов. Дальнейшее снижение требует пересмотра размера превью-чанков (Top-5 vs Top-8) и оценки влияния на качество ответов — не делать вслепую до замера.
+## 5. Коммерческий модуль (P0)
 
-**Регресс хода 9 (после):** lead_temperature=warm вместо hot при readiness=ready_to_buy. Классификация температуры — самодекларация модели, не жёсткий контракт. Не критично, но включить в критерии приёмки.
+| Требование | Источник | Место реализации | Дефект в исходном V2 | Изменение в V2.1 | Проверка и результат |
+|---|---|---|---|---|---|
+| Вынос рабочего каталога из папки Lab + hot-reload | ТЗ §7, §7.4 | `app/commercial/catalog.py`, `app/agent/runtime.py` | Runtime читал исследовательскую копию из `EdPalm_RAG_Lab` один раз при старте; требовал ровно 8 наблюдений; требовал `GIA.confirmed` для младших классов | Каталог в `knowledge/commercial/catalog.json`; hot-reload по `mtime_ns` без рестарта; `GIA.status == 'not_applicable'` разрешён для 1–8 классов | `test_commercial_catalog_hot_reload_and_fixture_selection` (PASS) |
+| Парсер публичных источников и аудит применимости | ТЗ §7.1, §7.4 | `scripts/sync_commercial_catalog.py`, `reports/commercial_source_audit.md` | Отсутствовал воспроизводимый сборщик публичных страниц | Опрашивает 7 публичных URL (`edpalm-school.online`, `hss.center` и посадочные), парсит 54 международные карточки, сохраняет SHA-256 манифест, кандидата и отчёт аудита; рабочий каталог остаётся fail-closed для недоказанных условий; создан изолированный `test_fixture_catalog.json` | Сгенерированы `reports/commercial_source_audit.md`, `reports/commercial/candidate_catalog.json`, `knowledge/commercial/test_fixture_catalog.json` |
+| Исправление `validate_claims` и восстановление ответа вместо грубого шаблона | ТЗ §2, §7.3 | `app/commercial/catalog.py`, `app/agent/runtime.py` | 4 дефекта regex (`$500` → `$5`, float, «50 тысяч рублей», чужой тариф); любая ошибка заменяла весь ответ шаблоном об отсутствии цены | Все 12 контрпримеров (включая привязку цены к тарифу в клаузе) проходят; при сбое `final_reply` сохраняет проверенные некоммерческие предложения и рендерит точные цены из `selected_commercial` | `test_validate_claims_counterexamples` (12/12 PASS) |
 
-- Транспорт Telethon, debounce/revision/delivery — стабильные компоненты
-- RAG-индексы (large__C, fts) — побайтно совпадают с Lab-оригиналами
-- Handoff-механика с idempotency
+## 6. RAG-интеграция и техническая гигиена (P0/P1)
+
+| Требование | Источник | Место реализации | Дефект в исходном V2 | Изменение в V2.1 | Проверка и результат |
+|---|---|---|---|---|---|
+| Изоляция импорта Lab, кэш матрицы, неблокирующий retrieval | ТЗ §6, §12 | `app/knowledge/rag_v2.py`, `app/agent/runtime.py` | `sys.path.insert(LAB_ROOT)` ломал импорт `scripts.*`; матрица проверялась на каждый запрос; синхронный `requests.post` блокировал event loop | Импорт `raglab.core` через `importlib.util.spec_from_file_location`; кэширование проверенной матрицы; `asyncio.to_thread` вокруг retrieval | Полный тестовый набор (`pytest -q`) стабильно проходит без `ImportError` |

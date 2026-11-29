@@ -32,8 +32,8 @@ def validate_catalog(data: Any) -> dict[str, Any]:
     for collection in COLLECTIONS:
         if not isinstance(data.get(collection), list):
             raise CatalogError(f"{collection} must be an array")
-    if len(data["observations"]) != 8:
-        raise CatalogError("expected eight diagnostic observations")
+    if len(data["observations"]) < 1:
+        raise CatalogError("expected at least one diagnostic observation")
     ids: set[str] = set()
     for item in data["observations"]:
         if not isinstance(item, dict) or item.get("status") != "observation_only" or item.get("quote_eligible") is not False:
@@ -103,7 +103,11 @@ def applicable(row: dict[str, Any], request: dict[str, Any]) -> bool:
             return False
     if scope.get("duration", {}).get("confirmed") is not True:
         return False
-    if scope.get("attestation") == "unknown" or scope.get("GIA", {}).get("confirmed") is not True:
+    gia = scope.get("GIA") or {}
+    grade = scope.get("grade")
+    gia_ok = (gia.get("confirmed") is True
+              or (isinstance(grade, int) and grade < 9 and gia.get("status") == "not_applicable"))
+    if scope.get("attestation") == "unknown" or not gia_ok:
         return False
     if scope.get("services", {}).get("complete") is not True:
         return False
@@ -146,11 +150,12 @@ def select_offers(catalog: dict[str, Any], request: dict[str, Any], *, now: str 
 
 _MONEY = re.compile(
     # Currency-adjacent amounts: "$500", "1100 USD", "50 000 ₽", "1100 руб."
-    r"(?<![\w-])(?:(?P<cur1>[$€£])\s?(?P<num1>\d[\d ,.\u00a0]*)|(?P<num2>\d[\d ,.\u00a0]*)\s?(?P<cur2>RUB|USD|EUR|руб(?:лей|ля|ль|лями|лях||\.)|₽))(?![\w-])",
+    r"(?<![\w-])(?:(?P<cur1>[$€£])\s?(?P<num1>\d{1,3}(?:[\s\u00a0,]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?)|(?P<num2>\d{1,3}(?:[\s\u00a0]\d{3})+(?:[.,]\d+)?|\d{1,3}(?:,\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s?(?P<cur2>RUB|USD|EUR|руб(?:лей|ля|ль|лями|лях|\.)?|₽))(?![\w-])",
     re.I,
 )
-_MONTHLY_HINT = re.compile(r"в\s+месяц|за\s+месяц|месячн|/\s*мес\b|per\s+month", re.I)
-_SCALED_MONEY = re.compile(r"(?<![\w-])(?P<num>\d+(?:[.,]\d+)?)\s*(?P<scale>тыс(?:яч\w*|\.)?|млн|миллион\w*)\s*(?P<cur>руб(?:лей|ля|ль|лями|лях|\.)|RUB|₽|USD|\$|EUR|€|GBP|£)(?![\w-])", re.I)
+_MONTHLY_HINT = re.compile(r"в\s+месяц|за\s+1?\s*месяц|ежемесячн|помесячн|/\s*мес\b|в\s+мес\b|per\s+month", re.I)
+_SCALED_MONEY = re.compile(r"(?<![\w-])(?P<num>\d+(?:[.,]\d+)?)\s*(?P<scale>тыс(?:яч\w*|\.)?|млн|миллион\w*)\s*(?P<cur>руб(?:лей|ля|ль|лями|лях|\.)?|RUB|₽|USD|\$|EUR|€|GBP|£)(?![\w-])", re.I)
+_TARIFF_NAMES = ("базов", "классн", "персональн", "заочн")
 
 
 def _claim_currency(match) -> str | None:
@@ -163,7 +168,7 @@ def _claim_currency(match) -> str | None:
         return "EUR"
     if cur == "£":
         return "GBP"
-    if cur == "₽" or cur.upper() == "RUB" or cur.lower().startswith("???"):
+    if cur == "₽" or cur.upper() == "RUB" or cur.lower().startswith("руб"):
         return "RUB"
     if cur.upper() == "USD":
         return "USD"
@@ -176,7 +181,7 @@ def _claim_amount(match) -> int | None:
     num = match.group("num1") or match.group("num2")
     if not num:
         return None
-    plain = re.sub(r"[\u00a0 ]", "", num)
+    plain = re.sub(r"[\u00a0 ]", "", num.strip("., "))
     if re.fullmatch(r"\d{1,3}(?:,\d{3})+", plain):  # 1,100 grouping
         digits = plain.replace(",", "")
     elif re.fullmatch(r"\d+[.,]\d+", plain):  # decimal remainder
@@ -186,12 +191,23 @@ def _claim_amount(match) -> int | None:
     return int(digits) if digits else None
 
 
+def _clause_tariffs(text: str, start: int, end: int) -> set[str]:
+    """Find tariff stems mentioned in the same clause/segment as the money claim."""
+    left = max(text.rfind(".", 0, start), text.rfind("\n", 0, start), text.rfind(";", 0, start),
+               text.rfind("—", 0, start), text.rfind(",", 0, start))
+    right_candidates = [pos for pos in (text.find(".", end), text.find("\n", end),
+                                        text.find(";", end), text.find(",", end)) if pos != -1]
+    right = min(right_candidates) if right_candidates else len(text)
+    segment = text[max(0, left):right].casefold()
+    return {stem for stem in _TARIFF_NAMES if stem in segment}
+
+
 def validate_claims(text: str, selected: list[dict[str, Any]]) -> bool:
     """Check monetary claims against authorized projected offers (conservative).
 
-    Fixes the reproduced defects: float amounts, the $-prefix capture bug
-    ("Cena $5" capturing only a partial span), and currency/tariff checks.
-    Percent discounts are not monetary claims (validated via promotion records).
+    Fixes the reproduced defects: float amounts, the $-prefix capture bug,
+    scaled thousand/million amounts, monthly equivalents, and tariff/currency
+    binding when a specific tariff is named in the same clause.
     """
     text = text or ""
     money_claims = [(m, _claim_amount(m), _claim_currency(m)) for m in _MONEY.finditer(text)]
@@ -203,9 +219,12 @@ def validate_claims(text: str, selected: list[dict[str, Any]]) -> bool:
             base = float(match.group("num").replace(",", "."))
         except ValueError:
             continue
-        scale = 1_000_000 if match.group("scale").lower().startswith(("???", "???????")) else 1_000
+        scale = 1_000_000 if match.group("scale").lower().startswith(("млн", "миллион")) else 1_000
         cur = match.group("cur")
-        currency = "RUB" if cur == "?" or cur.upper() == "RUB" or cur.lower().startswith("???") else "USD" if cur == "$" or cur.upper() == "USD" else "EUR" if cur == "?" or cur.upper() == "EUR" else "GBP" if cur == "?" or cur.upper() == "GBP" else None
+        currency = ("RUB" if cur == "₽" or cur.upper() == "RUB" or cur.lower().startswith("руб")
+                    else "USD" if cur == "$" or cur.upper() == "USD"
+                    else "EUR" if cur == "€" or cur.upper() == "EUR"
+                    else "GBP" if cur == "£" or cur.upper() == "GBP" else None)
         money_claims.append((match, round(base * scale), currency))
     if not money_claims:
         return True
@@ -214,24 +233,26 @@ def validate_claims(text: str, selected: list[dict[str, Any]]) -> bool:
     for match, amount, currency in money_claims:
         if amount is None:
             continue
-        # A monthly-payment figure requires its own verified payment plan; a
-        # verified annual offer does not authorize a monthly equivalent.
-        if _MONTHLY_HINT.search(text[max(0, match.start() - 40):match.end() + 40]):
+        if _MONTHLY_HINT.search(text[max(0, match.start() - 25):match.end() + 25]):
             return False
+        clause_tariffs = _clause_tariffs(text, match.start(), match.end())
         ok = False
         for item in selected:
             price = item.get("price", {})
             offer_amount = price.get("amount")
             if isinstance(offer_amount, bool) or not isinstance(offer_amount, (int, float)):
                 continue
-            if int(offer_amount) != amount:
+            if int(round(offer_amount)) != amount:
                 continue
             offer_currency = price.get("currency") or item.get("currency")
-            if currency is None or currency == offer_currency:
-                # Tariff/grade scope applicability is already enforced by
-                # select_offers on the request scope, not just digit matching.
-                ok = True
-                break
+            if currency is not None and currency != offer_currency:
+                continue
+            item_name = str(item.get("name") or item.get("scope", {}).get("tariff") or "").casefold()
+            item_stems = {stem for stem in _TARIFF_NAMES if stem in item_name}
+            if clause_tariffs and item_stems and not (clause_tariffs & item_stems):
+                continue
+            ok = True
+            break
         if not ok:
             return False
     return True

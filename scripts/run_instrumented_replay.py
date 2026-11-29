@@ -170,6 +170,7 @@ def _snapshot_state(store, chat_id):
         'lead_urgency': ctx.get('lead_urgency'), 'country': ctx.get('country'),
         'academic_year': ctx.get('academic_year'), 'customer_type': ctx.get('customer_type'),
         'open_questions': ctx.get('open_questions'), 'objections': ctx.get('objections'),
+        'recommendation': ctx.get('recommendation'), 'handoff_consent': ctx.get('handoff_consent'),
         'next_step': ctx.get('next_step'),
         'qualification': ctx.get('qualification'),
         'children': [{'label': c.get('label'), 'current_grade': c.get('current_grade'),
