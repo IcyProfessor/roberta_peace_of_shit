@@ -331,6 +331,15 @@ class AgentRuntime:
                     logger.error('customer state commit failed chat=%s revision=%s exception_class=%s update_keys=%s',
                                  chat_id, revision, type(exc).__name__, sorted(update))
             self._reconcile_open_questions(chat_id)
+        # Deterministic classification rules from dialogue_policy.json: confirmed
+        # purchase readiness is always HOT regardless of the model's self-report.
+        state_snapshot = self.store.state(chat_id)
+        if state_snapshot.get('readiness') == 'ready_to_buy' and state_snapshot.get('lead_temperature') != 'hot':
+            try:
+                self.store.update_context(chat_id, lead_temperature='hot')
+                logger.info('temperature reconciled to hot at ready_to_buy chat=%s', chat_id)
+            except ValueError as exc:
+                logger.warning('temperature reconciliation rejected chat=%s reason=%s', chat_id, exc)
         answer=result.content
         for h in result.handoffs:
             if h.get('client_consent') is not True: continue
@@ -359,8 +368,16 @@ class AgentRuntime:
                             bool(context['service_requests']),
                             bool(h.get('client_consent')),
                         ))
+                        grades=', '.join(f"{c.get('label')}: текущий {c.get('current_grade')}, поступление {c.get('target_grade')}" for c in context.get('children') or [] if c.get('current_grade') or c.get('target_grade')) or 'не указаны'
+                        qualification=context.get('qualification') or {}
+                        goal=qualification.get('goal') or 'не указана'
+                        recommendation=(state.get('next_step') or qualification.get('agreed_tariff') or
+                                        qualification.get('recommended_tariff') or 'не сформирована')
+                        objections_line='; '.join(o['text'] for o in (state.get('objections') or []) if o.get('status')!='answered') or 'нет открытых'
                         card=(f"Клиент Telegram ID: {chat_id}\nКонтакт: tg://user?id={chat_id}\nДоступность контакта не гарантирована.\nПричина: {h['reason']}\nКраткое описание:\n{h['summary']}\n"
-                              f"Температура: {state.get('lead_temperature') or 'не указана'}\nБалл: {state.get('lead_score') if state.get('lead_score') is not None else 'не указан'}\nСрочность: {state.get('lead_urgency') or 'не указана'}\nЗаметка: {state.get('lead_notes') or 'нет'}\nПолнота: {min(completeness,4)}/4 (класс, страна, потребность, готовность к передаче)")
+                              f"Потребность: {goal}\nДети и классы: {grades}\nСрочность: {state.get('lead_urgency') or 'не указана'}\nГотовность: {state.get('readiness') or 'не указана'}\nОткрытые возражения: {objections_line}\n"
+                              f"Рекомендация/следующий шаг: {recommendation}\n"
+                              f"Температура: {state.get('lead_temperature') or 'не указана'}\nБалл: {state.get('lead_score') if state.get('lead_score') is not None else 'не указан'}\nЗаметка: {state.get('lead_notes') or 'нет'}\nПолнота: {min(completeness,4)}/4 (класс, страна, потребность, готовность к передаче)")
                         notify_result=await self.notifier(self.config.handoff_chat_id,card)
                         status=notify_result if isinstance(notify_result,str) and notify_result in ('notified','saved_fallback','failed','uncertain') else 'notified'
                     except HandoffNotSentError as exc:

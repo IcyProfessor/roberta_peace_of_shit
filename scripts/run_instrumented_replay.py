@@ -60,11 +60,13 @@ class InstrumentedLLM(LLMClient):
             usage = getattr(getattr(response, 'raw', None), 'usage', None)
             self.call_log.append({
                 'call': call_index + 1,
+                'model': model or self.config.model,
                 'chars': parts,
                 'prompt_tokens': getattr(usage, 'prompt_tokens', None),
                 'completion_tokens': getattr(usage, 'completion_tokens', None),
                 'tool_calls': [c.get('name') for c in response.tool_calls],
                 'elapsed_seconds': round(time.monotonic() - started, 2),
+                'had_tool_calls': bool(response.tool_calls),
             })
             return response
         except Exception as exc:
@@ -80,6 +82,18 @@ async def main():
     store = SQLiteStore(":memory:")
     llm = InstrumentedLLM(config)
     rag = RagV2()
+    # Capture retrieved chunk IDs and scores per turn for the artifact.
+    _original_search = rag.search
+    retrieval_log = []
+    def _logged_search(query, **kwargs):
+        rows = _original_search(query, **kwargs)
+        retrieval_log.append({
+            'query': query,
+            'chunks': [{'id': r.get('id'), 'title': (r.get('chunk', {}).get('title') if isinstance(r.get('chunk'), dict) else None),
+                        'score': round(float(r.get('score', 0) or 0), 4)} for r in rows],
+        })
+        return rows
+    rag.search = _logged_search
 
     handoff_events = []
 
@@ -97,6 +111,8 @@ async def main():
         revision += 1
         llm.call_log.clear()
         rag.metrics_before = dict(rag.metrics)
+        retrieval_log.clear()
+        turn_started = time.monotonic()
         result = await runtime.generate(chat_id, [{"message_id": 100 + i, "raw_text": text}], revision, lambda: True)
         reply = result.content
         answer = await runtime.commit(chat_id, [{"message_id": 100 + i, "raw_text": text}], revision, result, lambda: True) or reply
@@ -110,8 +126,12 @@ async def main():
             'assistant': answer,
             'state_before': state_before,
             'state_after': state_after,
+            'retrieved_chunks': list(retrieval_log),
             'llm_calls_this_turn': [c for c in llm.call_log],
             'rag_metrics_delta': {k: rag.metrics[k] - rag.metrics_before.get(k, 0) for k in rag.metrics},
+            'turn_elapsed_seconds': round(time.monotonic() - turn_started, 2),
+            'tools_used': [tc for c in llm.call_log for tc in (c.get('tool_calls') or [])],
+            'handoff_requested': bool(result.handoffs),
         })
         _print_turn(i, text, answer, state_after, llm.call_log)
 
@@ -143,8 +163,24 @@ def _snapshot_state(store, chat_id):
         ctx = store.context(chat_id)
     except Exception:
         return {'error': 'no_state'}
-    return {k: ctx.get(k) for k in ('stage', 'request_kind', 'readiness', 'lead_temperature', 'country',
-                                    'open_questions', 'objections', 'next_step')}
+    # Full anonymized state: label is a neutral child identifier, no names/contacts.
+    return {
+        'stage': ctx.get('stage'), 'request_kind': ctx.get('request_kind'),
+        'readiness': ctx.get('readiness'), 'lead_temperature': ctx.get('lead_temperature'),
+        'lead_urgency': ctx.get('lead_urgency'), 'country': ctx.get('country'),
+        'academic_year': ctx.get('academic_year'), 'customer_type': ctx.get('customer_type'),
+        'open_questions': ctx.get('open_questions'), 'objections': ctx.get('objections'),
+        'next_step': ctx.get('next_step'),
+        'qualification': ctx.get('qualification'),
+        'children': [{'label': c.get('label'), 'current_grade': c.get('current_grade'),
+                      'target_grade': c.get('target_grade'), 'completed_grade': c.get('completed_grade'),
+                      'attends_local_school': c.get('attends_local_school'), 'academic_year': c.get('academic_year')}
+                     for c in ctx.get('children') or []],
+        'service_requests': [{'child_id': r.get('child_id'), 'service_type': r.get('service_type'),
+                               'status': r.get('status'), 'academic_year': r.get('academic_year')}
+                              for r in ctx.get('service_requests') or []],
+        'handoffs': [{'status': h.get('status'), 'reason': h.get('reason')} for h in store.rows('SELECT status,reason FROM handoffs WHERE chat_id=?',(chat_id,))],
+    }
 
 
 def _print_turn(i, text, answer, state, call_log):

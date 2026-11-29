@@ -124,7 +124,27 @@ class SQLiteStore:
         if 'objections' in facts:
             v=facts['objections']
             if not isinstance(v,list) or len(v)>20 or any((not isinstance(x,dict)) or set(x)-{'text','status'} or not isinstance(x.get('text'),str) or len(x['text'])>300 or x.get('status','open') not in ('open','answered','returned') for x in v): raise ValueError('Invalid objections')
-            facts['objections_json']=json.dumps(v,ensure_ascii=False); facts.pop('objections')
+            # Merge semantics: the model lists only this turn's objections, so a
+            # full replacement would silently drop unresolved ones when the
+            # topic changes. New items are added; matching items update status;
+            # everything else persists. Closing requires an explicit
+            # status='answered' on a matching objection.
+            existing=json.loads(self.db.execute('SELECT objections_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '[]')
+            def _match(a,b):
+                ca,cb=a['text'].casefold().strip(), b['text'].casefold().strip()
+                return ca==cb or (ca in cb) or (cb in ca) or _similar(ca,cb)
+            def _similar(a,b):
+                import difflib
+                return difflib.SequenceMatcher(None,a,b).ratio() > 0.6
+            merged=[dict(e) for e in existing]
+            for new in v:
+                target=next((e for e in merged if _match(e,new)),None)
+                if target is None:
+                    merged.append(dict(new))
+                else:
+                    target['status']=new.get('status', target.get('status','open'))
+            facts.pop('objections')
+            facts['objections_json']=json.dumps(merged,ensure_ascii=False)
         with self.db:
             for key, value in facts.items():
                 self.db.execute(f'UPDATE chat_state SET {key}=? WHERE chat_id=?',(value,chat_id))
