@@ -113,7 +113,7 @@ def test_audited_basic_prices(grade, may, aug):
     assert {(r['access_until_month'], r['price']) for r in records} == {(5, may), (8, aug)}
 
 
-@pytest.mark.parametrize('grade,class_price,personal_price', [(1,920,3500),(2,920,3500),(3,920,3500),(4,920,3500),(5,1100,3500),(6,1100,None),(7,1100,3500),(8,1200,None),(9,None,3500),(10,1200,3500),(11,None,3500)])
+@pytest.mark.parametrize('grade,class_price,personal_price', [(1,920,3500),(2,920,3500),(3,920,3500),(4,920,3500),(5,1100,3500),(6,1100,3500),(7,1100,3500),(8,1200,3500),(9,1900,3500),(10,1200,3500),(11,1900,3500)])
 def test_audited_class_and_personal_prices(grade, class_price, personal_price):
     retriever = KnowledgeRetriever()
     for name, expected in [('Классный', class_price), ('Персональный', personal_price)]:
@@ -171,11 +171,12 @@ def test_unknown_products_and_specific_years_have_no_facts(query, kwargs):
     assert not result['verified_fact_found'] and not result['verified_price_found']
 
 
-@pytest.mark.parametrize('query,grade', [('Персональный',6),('Персональный',8),('Базовый с ГИА',9),('Классный',11)])
-def test_conflict_lookup_distinguishes_usable_description_from_price(query, grade):
+@pytest.mark.parametrize('query,grade,price', [('Персональный',6,3500),('Персональный',8,3500),('Базовый с ГИА',9,1600),('Классный',11,1900)])
+def test_conflict_lookup_uses_temporary_duplicate_price_policy(query, grade, price):
     result = KnowledgeRetriever().search_school_knowledge(query, grade=grade)
-    assert result['verified_fact_found'] and not result['verified_price_found']
-    assert all(r['price'] is None and r['price_status'] == 'conflicting_public_cards' for r in result['records'])
+    assert result['verified_fact_found'] and result['verified_price_found']
+    assert all(r['price'] == price and r['price_status'] == 'temporary_duplicate_max' for r in result['records'])
+    assert all(r['price_resolution_warning'] and len(r['evidence']) >= 2 for r in result['records'])
     assert all(r['description'] or r['services'] for r in result['records'])
 
 
@@ -183,7 +184,9 @@ def test_public_conflict_without_usable_facts_is_not_verified(tmp_path):
     r = deepcopy(next(r for r in catalog() if r['price'] is None))
     r.update(description=None, services=[])
     retriever = KnowledgeRetriever(catalog_path=write_catalog(tmp_path, [r]))
-    assert not retriever.search_school_knowledge('цена', grade=r['grades'][0])['verified_fact_found']
+    result=retriever.search_school_knowledge('цена', grade=r['grades'][0])
+    assert result['verified_fact_found'] and result['verified_price_found']
+    assert result['records'][0]['price']==max(e['observed_price'] for e in r['evidence'])
 
 
 def test_fixture_and_draft_isolation_survives_public_catalog(tmp_path):

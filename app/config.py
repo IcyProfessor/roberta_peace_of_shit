@@ -6,7 +6,8 @@ from dotenv import load_dotenv
 class Config:
     api_key: str = field(default='', repr=False)
     base_url: str = 'https://api.aruhub.com/v1'
-    model: str = 'gpt-6-sol'
+    model: str = 'gpt-6-astra'
+    strong_model: str = 'gpt-6-sol'
     telegram_api_id: int = 0
     telegram_api_hash: str = field(default='', repr=False)
     telegram_session_path: str = './anon'
@@ -26,6 +27,19 @@ class Config:
     handoff_enabled: bool = False
     handoff_chat_id: int | None = None
     handoff_username: str | None = None
+    slow_notice_seconds: float = 12.0
+    hold_notice_cooldown_seconds: float = 300.0
+    max_generation_attempts: int = 3
+    background_retry_attempts: int = 5
+    background_retry_seconds: float = 60.0
+    active_chat_window_seconds: float = 900.0
+    active_read_delay_seconds: float = 0.4
+    first_read_delay_seconds: float = 2.5
+    typing_per_chunk_max_seconds: float = 3.0
+    max_bubbles: int = 3
+    # Latency controls: a short turn must not pay for the full catalog loop.
+    reasoning_effort: str = ''
+    max_completion_tokens: int = 1200
 
     def __post_init__(self):
         if self.handoff_chat_id is not None:

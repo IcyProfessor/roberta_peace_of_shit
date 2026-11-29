@@ -44,3 +44,6 @@ PRIVATE_SOURCES/
 !knowledge/product_catalog.json
 *.transport.lock
 /dist/
+# Local exports of client chat state; never commit
+db_full.txt
+live-dialogue-eval*.json

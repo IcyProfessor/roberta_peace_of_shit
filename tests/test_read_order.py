@@ -66,13 +66,16 @@ def event(message_id, text='hello'):
 async def run_transport(client, runtime=None, **config_values):
     events = client.events
     config_values.setdefault('debounce_seconds', 0)
+    config_values.setdefault('first_read_delay_seconds', 0)
+    config_values.setdefault('active_read_delay_seconds', 0)
+    config_values.setdefault('typing_per_chunk_max_seconds', 0)
     transport = TelegramTransport(Config(**config_values))
     transport.client = client
     transport.store = SQLiteStore(':memory:')
     runtime = runtime or Runtime(events)
     transport.manager = ConversationManager(
         transport.store, runtime, transport.send_message, transport.config,
-        transport.typing_action, transport.before_generation)
+        transport.typing_action, transport.read_acknowledge)
     await transport.on_message(event(1))
     return transport
 
@@ -87,11 +90,13 @@ async def test_read_precedes_typing_and_generation():
     await transport.on_message(event(3))
     await transport.on_message(event(2))
     await asyncio.sleep(.01)
-    assert events == []
+    assert [item for item in events if item[0]=='read']
     await drain(transport)
-    assert [item[0] for item in events] == ['read', 'typing', 'generate', 'send', 'typing']
-    assert events[0] == ('read', 3)
-    assert set(events[2][1]) == {1, 2, 3}
+    names=[item[0] for item in events]
+    assert names[:3] == ['read','read','read']
+    assert names[3:] == ['generate','typing','send','typing']
+    assert events[:3] == [('read', 1), ('read', 3), ('read', 2)]
+    assert set(events[3][1]) == {1, 2, 3}
     assert not transport.store.buffered(1)
 
 
@@ -99,7 +104,7 @@ async def test_read_failure_does_not_block_reply():
     events = []
     transport = await run_transport(Client(events, fail_read=True), read_delay_seconds=0)
     await drain(transport)
-    assert [item[0] for item in events] == ['typing', 'generate', 'send', 'typing']
+    assert [item[0] for item in events] == ['generate', 'typing', 'send', 'typing']
 
 
 async def test_message_during_read_is_preserved_for_next_batch():
@@ -120,7 +125,7 @@ async def test_message_during_read_is_preserved_for_next_batch():
     await transport.on_message(event(2, 'new'))
     release_read.set()
     await asyncio.sleep(.01)
-    assert events == [('read', 1)]
+    assert events[0] == ('read', 1)
     assert transport.manager.tasks[1] is worker
     await drain(transport)
     assert [item for item in events if item[0] == 'read'] == [('read', 1), ('read', 2)]

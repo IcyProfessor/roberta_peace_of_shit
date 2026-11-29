@@ -21,8 +21,16 @@ class SQLiteStore:
         CREATE TABLE IF NOT EXISTS service_requests(id INTEGER PRIMARY KEY, chat_id INTEGER, child_id INTEGER REFERENCES children(id), service_type TEXT, status TEXT DEFAULT 'active', academic_year TEXT, details TEXT, source_message_id INTEGER, updated_at TEXT);
         CREATE TABLE IF NOT EXISTS handoffs(id INTEGER PRIMARY KEY, chat_id INTEGER, handoff_key TEXT, reason TEXT, client_consent INTEGER, summary TEXT, status TEXT, created_at TEXT, UNIQUE(chat_id,handoff_key));
         ''')
+        self._ensure_columns('conversation_turns', {'sent_chunks':'INTEGER DEFAULT 0','fragments_json':'TEXT'})
+        self._ensure_columns('chat_state', {'hold_notice_at':'REAL','lead_temperature':'TEXT','lead_score':'INTEGER','lead_urgency':'TEXT','lead_notes':'TEXT'})
+        self._ensure_columns('chat_state', {'qualification_json':"TEXT DEFAULT '{}'"})
         self.db.execute("UPDATE conversation_turns SET delivery_status='uncertain' WHERE delivery_status='pending'")
         self.db.commit()
+
+    def _ensure_columns(self, table, columns):
+        existing={row['name'] for row in self.db.execute(f'PRAGMA table_info({table})')}
+        for name, definition in columns.items():
+            if name not in existing: self.db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {definition}')
 
     def close(self): self.db.close()
     def rows(self, sql, args=()): return [dict(r) for r in self.db.execute(sql, args)]
@@ -31,6 +39,7 @@ class SQLiteStore:
         self.db.commit()
         r = self.rows('SELECT * FROM chat_state WHERE chat_id=?', (chat_id,))[0]
         r['facts'] = json.loads(r.pop('facts_json'))
+        r['qualification'] = json.loads(r.pop('qualification_json', '{}') or '{}')
         r['bot_paused'] = bool(r['bot_paused'])
         return r
 
@@ -62,29 +71,44 @@ class SQLiteStore:
     def history(self, chat_id):
         return self.rows("SELECT role,content FROM conversation_turns WHERE chat_id=? AND delivery_status='sent' ORDER BY id", (chat_id,))
 
-    def begin_delivery(self, chat_id, revision, batch, answer):
-        cur = self.db.execute('INSERT INTO conversation_turns(chat_id,role,content,revision,delivery_status,batch_message_ids,created_at) VALUES (?,?,?,?,?,?,?)', (chat_id,'assistant',answer,revision,'pending',json.dumps([m['message_id'] for m in batch]),now()))
+    def begin_delivery(self, chat_id, revision, batch, answer, fragments=None):
+        cur = self.db.execute('INSERT INTO conversation_turns(chat_id,role,content,revision,delivery_status,batch_message_ids,created_at,fragments_json) VALUES (?,?,?,?,?,?,?,?)', (chat_id,'assistant',answer,revision,'pending',json.dumps([m['message_id'] for m in batch]),now(),json.dumps(fragments or [answer],ensure_ascii=False)))
         self.db.commit()
         return cur.lastrowid
 
-    def complete_delivery(self, turn_id, chat_id, revision, batch, status):
+    def complete_delivery(self, turn_id, chat_id, revision, batch, status, delivered_prefix=None):
         with self.db:
+            row=self.db.execute('SELECT content,fragments_json FROM conversation_turns WHERE id=?',(turn_id,)).fetchone()
+            fragments=json.loads(row['fragments_json'] or '[]')
+            k=(len(fragments) if status=='sent' else 0) if delivered_prefix is None else delivered_prefix
             if status == 'sent':
-                answer=self.db.execute('SELECT content FROM conversation_turns WHERE id=?',(turn_id,)).fetchone()[0]
-                self.db.execute("UPDATE conversation_turns SET role='user',content=?,delivery_status='sent' WHERE id=?", ('\n'.join(m['raw_text'] for m in batch),turn_id))
-                self.db.execute('INSERT INTO conversation_turns(chat_id,role,content,revision,delivery_status,batch_message_ids,created_at) VALUES (?,?,?,?,?,?,?)', (chat_id,'assistant',answer,revision,'sent',json.dumps([m['message_id'] for m in batch]),now()))
+                answer='\n\n'.join(fragments[:k])
+                self.db.execute("UPDATE conversation_turns SET role='user',content=?,delivery_status='sent',sent_chunks=? WHERE id=?", ('\n'.join(m['raw_text'] for m in batch),k,turn_id))
+                self.db.execute('INSERT INTO conversation_turns(chat_id,role,content,revision,delivery_status,batch_message_ids,created_at,sent_chunks,fragments_json) VALUES (?,?,?,?,?,?,?,?,?)', (chat_id,'assistant',answer,revision,'sent',json.dumps([m['message_id'] for m in batch]),now(),k,row['fragments_json']))
                 self.db.executemany("UPDATE incoming_messages SET status='processed' WHERE chat_id=? AND message_id=?", [(chat_id,m['message_id']) for m in batch])
-            else: self.db.execute('UPDATE conversation_turns SET delivery_status=? WHERE id=?', (status,turn_id))
+            else:
+                prefix='\n\n'.join(fragments[:k])
+                self.db.execute('UPDATE conversation_turns SET content=?,delivery_status=?,sent_chunks=? WHERE id=?', (prefix,status,k,turn_id))
 
     def update_context(self, chat_id, source_message_id=None, children_updates=None, service_requests_updates=None, **facts):
         state = self.state(chat_id)
-        if set(facts) - {'customer_type','country','timezone','academic_year'}: raise ValueError('Unsupported customer field')
+        qualification_updates=facts.pop('qualification_updates',None)
+        if set(facts) - {'customer_type','country','timezone','academic_year','lead_temperature','lead_score','lead_urgency','lead_notes'}: raise ValueError('Unsupported customer field')
         if 'customer_type' in facts and facts['customer_type'] not in ('new','renewal','unknown'): raise ValueError('Invalid customer type')
+        if 'lead_temperature' in facts and facts['lead_temperature'] not in ('cold','warm','hot','support'): raise ValueError('Invalid lead temperature')
+        if 'lead_urgency' in facts and facts['lead_urgency'] not in ('low','normal','high'): raise ValueError('Invalid lead urgency')
+        if 'lead_score' in facts and (type(facts['lead_score']) is not int or not 0 <= facts['lead_score'] <= 10): raise ValueError('Invalid lead score')
+        if 'lead_notes' in facts and (not isinstance(facts['lead_notes'],str) or len(facts['lead_notes'])>1000): raise ValueError('Invalid lead notes')
         with self.db:
             for key, value in facts.items():
                 self.db.execute(f'UPDATE chat_state SET {key}=? WHERE chat_id=?',(value,chat_id))
                 state['facts'][key] = {'value':value,'updated_at':now(),'source_message_id':source_message_id}
             self.db.execute('UPDATE chat_state SET facts_json=?,updated_at=? WHERE chat_id=?',(json.dumps(state['facts'],ensure_ascii=False),now(),chat_id))
+            if qualification_updates is not None:
+                if not isinstance(qualification_updates,dict) or len(qualification_updates)>40 or any(not isinstance(k,str) or len(k)>80 or not isinstance(v,str) or len(v)>1000 for k,v in qualification_updates.items()): raise ValueError('Invalid qualification updates')
+                qualification=json.loads(self.db.execute('SELECT qualification_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '{}')
+                qualification.update(qualification_updates)
+                self.db.execute('UPDATE chat_state SET qualification_json=? WHERE chat_id=?',(json.dumps(qualification,ensure_ascii=False),chat_id))
             for update in children_updates or []:
                 u = dict(update); label = u.pop('label'); child_id = u.pop('id',None)
                 if set(u)-{'current_grade','target_grade','completed_grade','attends_local_school','notes','academic_year'}: raise ValueError('Unsupported child field')

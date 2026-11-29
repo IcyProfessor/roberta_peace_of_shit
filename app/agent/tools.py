@@ -14,17 +14,27 @@ def validate_handoff(args):
         if not isinstance(value, str) or not value.strip() or len(value) > limit:
             raise ValueError('Invalid handoff ' + key)
 
-TOOLS=[
-    tool('search_consultation_guidance',{'query':S,'topic_id':S,'customer_type':S},['query']),
-    tool('search_school_knowledge',{'query':S,'grade':{'type':'integer'},'service_type':S,'academic_year':S},['query']),
-    tool('get_customer_context',{}),
-    tool('update_customer_context',{'customer_type':S,'country':S,'timezone':S,'academic_year':S,'children_updates':{'type':'array','items':{'type':'object','properties':{k:({'type':['integer','null']} if 'grade' in k else {'type':['boolean','null']} if k=='attends_local_school' else S) for k in ['label','current_grade','target_grade','completed_grade','attends_local_school','notes','academic_year']}}},'service_requests_updates':{'type':'array','items':{'type':'object','properties':{'id':{'type':'integer'},'child_label':S,'service_type':S,'status':{'type':'string','enum':['active','deferred','cancelled','completed']},'academic_year':S,'details':S}}}}),
-    tool('request_human_handoff',{'reason':{'type':'string','minLength':1,'maxLength':300},'summary':{'type':'string','minLength':1,'maxLength':2500},'client_consent':{'type':'boolean'}},['reason','summary','client_consent']),
-]
-TOOLS[-1]['function']['description'] = ('Request transfer to the configured manager only with contextual client consent. '
+# Customer state is injected into the prompt already; a context tool only adds a round trip.
+UPDATE_TOOL = tool('update_customer_context',{'customer_type':S,'country':S,'timezone':S,'academic_year':S,'lead_temperature':{'type':'string','enum':['cold','warm','hot','support']},'lead_score':{'type':'integer','minimum':0,'maximum':10},'lead_urgency':{'type':'string','enum':['low','normal','high']},'lead_notes':S,'qualification_updates':{'type':'object','additionalProperties':{'type':'string'}},'children_updates':{'type':'array','items':{'type':'object','properties':{k:({'type':['integer','null']} if 'grade' in k else {'type':['boolean','null']} if k=='attends_local_school' else S) for k in ['label','current_grade','target_grade','completed_grade','attends_local_school','notes','academic_year']}}},'service_requests_updates':{'type':'array','items':{'type':'object','properties':{'id':{'type':'integer'},'child_label':S,'service_type':S,'status':{'type':'string','enum':['active','deferred','cancelled','completed']},'academic_year':S,'details':S}}}})
+
+HANDOFF_TOOL = tool('request_human_handoff',{'reason':{'type':'string','minLength':1,'maxLength':300},'summary':{'type':'string','minLength':1,'maxLength':2500},'client_consent':{'type':'boolean'}},['reason','summary','client_consent'])
+HANDOFF_TOOL['function']['description'] = ('Request transfer to the configured manager only with contextual client consent. '
     'Readiness to buy is not payment success or automatically consent: ask one natural permission question if needed. '
     'Summary must concisely label situation/stage, needs per child, agreed option/tariff and verified public terms '
     '(currency, period, from qualifier, year uncertainty), unresolved questions and next action. '
     'Mark unknown facts unknown. No transcripts, passwords, codes, card data or sensitive documents. '
     'Transport adds the actual customer contact; do not invent contacts. Recipient is fixed by configuration. '
     'Staging is not notification; never claim transfer before confirmed sending.')
+
+CATALOG_TOOL = tool('search_school_knowledge',{'query':S},['query'])
+CATALOG_TOOL['function']['description'] = ('Search the stable EdPalm reference corpus for factual educational information. '
+    'This tool does not verify live prices, current availability, payments or individual eligibility.')
+COMMERCIAL_TOOL = tool('search_commercial_offers', {'grade':{'type':'integer'},'market':S,'currency':S,'academic_year':S,'tariff':S,'contract_type':S})
+COMMERCIAL_TOOL['function']['description'] = ('Find current verified, exactly applicable offers in the dynamic commercial catalog. '
+    'An empty result means no offer is currently verified for the supplied scope; never infer or quote observations.')
+
+# Full set kept for compatibility and for turns that need current product facts.
+TOOLS=[CATALOG_TOOL,COMMERCIAL_TOOL,tool('get_customer_context',{}),UPDATE_TOOL,HANDOFF_TOOL]
+
+# No first-turn restrictions: context is preloaded; topic skills replace legacy guidance.
+TURN_TOOLS = [CATALOG_TOOL, COMMERCIAL_TOOL, UPDATE_TOOL, HANDOFF_TOOL]

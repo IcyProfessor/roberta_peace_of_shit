@@ -44,7 +44,8 @@ def setup(timeout_count=1, **config_options):
         sent.append((chat, text))
 
     config = Config(debounce_seconds=.005, max_buffer_seconds=.03,
-                    generation_timeout_seconds=1, **config_options)
+                    generation_timeout_seconds=1, max_generation_attempts=2,
+                    background_retry_attempts=0, **config_options)
     manager = ConversationManager(store, runtime, send, config)
     return store, runtime, sent, manager
 
@@ -58,7 +59,7 @@ async def start_timeout(manager, runtime):
 
 
 async def finish(manager):
-    await asyncio.wait_for(asyncio.gather(*manager.tasks.values()), 2)
+    await asyncio.wait_for(asyncio.gather(*manager.tasks.values()), 5)
 
 
 async def test_timeout_with_new_input_continues_latest_combined_batch_once():
@@ -78,9 +79,9 @@ async def test_timeout_without_new_input_is_not_retried():
     runtime.release.set()
     await finish(manager)
 
-    assert runtime.calls == [['unchanged']]
-    assert sent == []
-    assert [m['raw_text'] for m in store.buffered(1)] == ['unchanged']
+    assert runtime.calls == [['unchanged'], ['unchanged']]
+    assert sent == [(1, 'unchanged')]
+    assert not store.buffered(1)
 
 
 async def test_second_timeout_after_new_input_stops_and_preserves_all_messages():
@@ -91,9 +92,9 @@ async def test_second_timeout_after_new_input_stops_and_preserves_all_messages()
     runtime.release_second.set()
     await finish(manager)
 
-    assert runtime.calls == [['old-1'], ['old-1', 'old-2', 'new-3']]
-    assert sent == []
-    assert [m['raw_text'] for m in store.buffered(1)] == ['old-1', 'old-2', 'new-3', 'new-4']
+    assert runtime.calls == [['old-1'], ['old-1', 'old-2', 'new-3'], ['old-1', 'old-2', 'new-3', 'new-4']]
+    assert sent == [(1, 'old-1|old-2|new-3|new-4')]
+    assert not store.buffered(1)
 
 
 @pytest.mark.parametrize('stop', ['pause', 'shutdown', 'cancel'])

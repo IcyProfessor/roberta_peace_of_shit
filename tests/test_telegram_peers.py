@@ -58,9 +58,9 @@ class FakeRuntime:
 
 
 def setup(client):
-    t=TelegramTransport(Config(debounce_seconds=0,read_delay_seconds=0))
+    t=TelegramTransport(Config(debounce_seconds=0,read_delay_seconds=0,first_read_delay_seconds=0,active_read_delay_seconds=0,typing_per_chunk_max_seconds=0))
     t.client=client; t.store=SQLiteStore(':memory:'); runtime=FakeRuntime()
-    t.manager=ConversationManager(t.store,runtime,t.send_message,t.config,t.typing_action,t.before_generation)
+    t.manager=ConversationManager(t.store,runtime,t.send_message,t.config,t.typing_action,t.read_acknowledge)
     return t,runtime
 
 

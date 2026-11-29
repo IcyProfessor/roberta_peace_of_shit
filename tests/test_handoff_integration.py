@@ -43,6 +43,7 @@ async def test_verified_manager_plaintext_and_mismatch():
     transport.client.send_message.assert_awaited_once_with('resolved', '[untrusted](https://example.com)', parse_mode=None, link_preview=False)
     transport.client.get_entity.assert_awaited_once_with('roshlight')
     entity.id = 42
+    transport.config.handoff_username='other_manager'
     with pytest.raises(HandoffNotSentError):
         await transport.notify_manager(939470249, 'x')
     assert transport.client.send_message.await_count == 1

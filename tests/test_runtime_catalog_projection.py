@@ -16,32 +16,34 @@ def conflict_result():
     return KnowledgeRetriever().search_school_knowledge('Базовый с ГИА', grade=9)
 
 
-def test_projection_preserves_facts_without_exposing_conflicting_evidence():
+def test_projection_exposes_max_duplicate_price_without_raw_evidence():
     original=conflict_result()
     before=deepcopy(original)
     result=project_school_knowledge(original)
     assert original == before
-    assert result['verified_fact_found'] and not result['verified_price_found']
+    assert result['verified_fact_found'] and result['verified_price_found']
     record=result['records'][0]
-    assert record['price'] is None and record['price_status']=='conflicting_public_cards'
+    assert record['price']==1600 and record['price_status']=='temporary_duplicate_max'
+    assert record['duplicate_source_count']==2 and record['price_resolution_warning']
+    assert record['price_resolution_warning'] in record['use_limits']
     assert record['description'] and record['source_url']==SOURCE
     assert record['retrieved_at'] and record['use_limits']
     assert record['academic_year'] is None
     assert record['approval_scope']=='user_authorized_public_website'
     serialized=json.dumps(result,ensure_ascii=False)
-    for omitted in ('"evidence"','observed_price','"quote"','card_id','panel_id','tab_id','source_sha256','1200','1600'):
+    for omitted in ('"evidence"','observed_price','"quote"','card_id','panel_id','tab_id','source_sha256','1200'):
         assert omitted not in serialized
     assert len(serialized)<len(json.dumps(original,ensure_ascii=False))
     assert {e['observed_price'] for e in original['records'][0]['evidence']}=={1200,1600}
 
 
-def test_projection_does_not_trust_aggregate_price_flag_or_conflicting_number():
+def test_projection_recomputes_temporary_duplicate_max_from_provenance():
     value=conflict_result()
     value['verified_price_found']=True
     value['records'][0]['price']=1200
     result=project_school_knowledge(value)
-    assert not result['verified_price_found']
-    assert result['records'][0]['price'] is None
+    assert result['verified_price_found']
+    assert result['records'][0]['price'] == 1600
 
 
 def test_projection_preserves_known_from_price_currency_and_period():
@@ -74,7 +76,7 @@ class CatalogLLM:
     ('Базовый с ГИА: цена по источникам расходится, нужно уточнение.'),
     (f'Базовый с ГИА — $1600 в год. Подробнее: {SOURCE}'),
 ])
-async def test_runtime_preserves_model_answer_when_lookup_price_conflicts(answer):
+async def test_runtime_receives_deterministic_duplicate_max_without_raw_evidence(answer):
     store=SQLiteStore(':memory:')
     llm=CatalogLLM(answer)
     retriever=KnowledgeRetriever()
@@ -85,9 +87,11 @@ async def test_runtime_preserves_model_answer_when_lookup_price_conflicts(answer
     tool_messages=[m for m in llm.messages[-1] if m['role']=='tool']
     assert len(tool_messages)==1
     payload=json.loads(tool_messages[0]['content'])
-    assert not payload['verified_price_found'] and payload['records'][0]['price'] is None
+    assert payload['verified_price_found'] and payload['records'][0]['price'] == 1600
+    assert payload['records'][0]['price_status']=='temporary_duplicate_max'
+    assert payload['records'][0]['price_resolution_warning']
     assert all('evidence' not in r for r in payload['records'])
-    assert '1200' not in tool_messages[0]['content'] and '1600' not in tool_messages[0]['content']
+    assert '1200' not in tool_messages[0]['content'] and '1600' in tool_messages[0]['content']
     assert retriever.catalog==original
 
 
@@ -152,10 +156,10 @@ async def test_mixed_grade_nine_known_prices_pass_and_conflicts_remain_explicit(
     assert result.content==answer
     payload=json.loads(next(m['content'] for m in llm.messages[-1] if m['role']=='tool'))
     records={r['name']:r for r in payload['records']}
-    assert records['Базовый с ГИА']['price'] is None
-    assert records['Базовый с ГИА']['price_status']=='conflicting_public_cards'
-    assert records['Классный с ГИА']['price'] is None
-    assert records['Классный с ГИА']['price_status']=='conflicting_public_cards'
+    assert records['Базовый с ГИА']['price'] == 1600
+    assert records['Базовый с ГИА']['price_status']=='temporary_duplicate_max'
+    assert records['Классный с ГИА']['price'] == 1900
+    assert records['Классный с ГИА']['price_status']=='temporary_duplicate_max'
     assert records['Базовый без ГИА']['price']==360
     assert records['Персональный с ГИА']['price']==3500
 

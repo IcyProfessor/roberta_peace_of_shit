@@ -7,8 +7,10 @@ Telegram, paid LLM, credentials, checkout or private source was accessed by this
 
 Snapshot SHA-256: `abb195061beaf3e36e5768e214d30233de27e821d0b0d1de627e29ffc06d8f24`.
 
-`knowledge/product_catalog.json` now contains **43 grade/variant records**:
-37 usable public price observations and 6 records with conflicting prices.
+`knowledge/product_catalog.json` contains **43 grade/variant records**:
+37 directly usable public price observations and 6 source records whose duplicate
+cards disagree. The source catalog preserves those six records as null plus evidence;
+the runtime retriever applies the temporary duplicate rule described below.
 `approval_status=approved` satisfies the existing retriever interface, while
 `approval_scope=user_authorized_public_website` states exactly what was authorized.
 It does **not** mean that the school individually approved a quote or an offer.
@@ -57,20 +59,25 @@ are the stated access variants, not inferred payment schedules.
 | 3 | 220 / 260 | **from 920** | **from 3500** |
 | 4 | 220 / 260 | 920 | 3500 |
 | 5 | 260 / 300 | 1100 | 3500 |
-| 6 | 260 / 300 | 1100 | **unknown: 3000 vs 3500** |
+| 6 | 260 / 300 | 1100 | **3500†** |
 | 7 | 260 / 300 | 1100 | 3500 |
-| 8 | 320 / 360 | 1200 | **unknown: 3000 vs 3500** |
+| 8 | 320 / 360 | 1200 | **3500†** |
 | 10 | 320 / 360 | 1200 | 3500 |
 
 | Class | Базовый без ГИА | Базовый с ГИА | Классный с ГИА | Персональный с ГИА |
 |---|---|---|---|---|
-| 9 | 360 | **unknown: 1200 vs 1600** | **unknown: 1800 vs 1900** | 3500 |
-| 11 | not observed | **unknown: 1200 vs 1600** | **unknown: 1800 vs 1900** | 3500 |
+| 9 | 360 | **1600†** | **1900†** | 3500 |
+| 11 | not observed | **1600†** | **1900†** | 3500 |
 
-The six conflicting records have `price=null`, `price_qualifier=null`,
-`price_status=conflicting_public_cards`. Both observed amounts remain in
-`evidence` for audit; neither is a payable price. No preferred layout, maximum,
-minimum or average is silently selected.
+The six source-catalog records still have `price=null`, `price_qualifier=null`,
+`price_status=conflicting_public_cards`; both observed amounts remain in
+`evidence`. **Temporary runtime rule (†):** for duplicate cards of the same exact
+tariff variant, the retriever selects the highest numeric observed price. It returns
+`price_status=temporary_duplicate_max`, duplicate provenance/count and a warning
+that the price comes from a public snapshot and is not an individually confirmed
+offer. Groups containing no numeric observation remain unknown. This rule was
+requested for the known duplicated website cards until the source is corrected;
+it is not a general policy for resolving arbitrary or official-condition conflicts.
 
 For class 3 Классный, one layout says exact 920 and another says **от 920**.
 The numeric amount is consistent; `price_qualifier=from` conservatively preserves
@@ -117,7 +124,11 @@ separate verification. This import does not establish any exam delivery mode.
 
 ## Retrieval contract and limits
 
-Named Russian tariff queries now narrow results even with a grade filter.
+Named Russian tariff queries now narrow results even with a grade filter. Explicit
+broad list-price intent together with a grade disables only lexical narrowing across
+catalog terms, while grade, tariff family, service, GIA, access month and academic
+year filters remain in force. Duplicate prices are resolved per exact variant as
+described above.
 Explicit numeric classes, May/August and with/without-ГИА variants also narrow
 the search. Public content is searched without provenance IDs/timestamps so a
 metadata match cannot make an unknown product appear known. Generic price
@@ -134,9 +145,10 @@ unless the existing explicit test-fixture option is enabled (drafts stay exclude
 **Runtime integration:** tool responses expose only usable public fields and
 source URLs; audit quotes, contradictory observed amounts, DOM IDs and hashes
 stay outside model context. At the user's request, monetary and URL suppression
-of final model answers has been removed. Known prices remain available alongside
-records with null/conflicting prices. The model is instructed to give available
-prices and explain missing or conflicting variants separately. Runtime does not
+of final model answers has been removed. Known prices remain available, and
+duplicate-card maxima are provided with a caveat; groups with no numeric observation
+remain unknown. The model is instructed to respect the duplicate-source warning and
+describe it as a public snapshot, not an individually confirmed quote. Runtime does not
 replace a price answer with a generic verification message.
 
 **Remaining limit:** runtime does not validate the model's monetary claims or

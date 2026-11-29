@@ -4,12 +4,12 @@ import json
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI as AsyncClient
 from app.config import Config
 
 async def main():
     c=Config.from_env()
-    async with AsyncOpenAI(api_key=c.api_key,base_url=c.base_url,timeout=45,max_retries=0) as client:
+    async with AsyncClient(api_key=c.api_key,base_url=c.base_url,timeout=45,max_retries=0) as client:
         try:
             response=await client.chat.completions.create(model=c.model,messages=[{'role':'user','content':'Call ping with value ok.'}],tools=[{'type':'function','function':{'name':'ping','parameters':{'type':'object','properties':{'value':{'type':'string'}},'required':['value']}}}],max_completion_tokens=80)
             m=response.choices[0].message

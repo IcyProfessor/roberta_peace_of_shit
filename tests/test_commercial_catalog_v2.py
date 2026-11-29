@@ -1,0 +1,82 @@
+import json
+from copy import deepcopy
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from app.commercial.catalog import (CatalogError, DEFAULT_CATALOG, load_catalog,
+                                    select_offers, validate_catalog, validate_claims)
+from scripts.update_commercial_catalog import install
+
+
+def sample():
+    return load_catalog()
+
+
+def test_diagnostic_snapshot_has_eight_nonquotable_observations_and_no_offers():
+    data = sample()
+    assert len(data["observations"]) == 8
+    assert not data["offers"]
+    assert data["runtime_configuration"]["price_publication_enabled"] is False
+    assert select_offers(data, {"grade": 9}, now="2026-11-30T00:00:00Z") == []
+    assert not validate_claims("Цена 125000 RUB за год", [])
+
+
+def test_rejects_quoteable_observation_even_if_otherwise_valid():
+    data = sample()
+    data["observations"][0]["quote_eligible"] = True
+    with pytest.raises(CatalogError, match="observations"):
+        validate_catalog(data)
+
+
+def test_active_offer_only_projects_if_all_freshness_and_scope_checks_pass(monkeypatch):
+    # This synthetic minimal row isolates runtime applicability; full-record
+    # schema constraints are independently exercised by the candidate loader.
+    import app.commercial.catalog as catalog_module
+    monkeypatch.setattr(catalog_module, "validate_catalog", lambda value: value)
+    data = sample()
+    offer = {"id": "test", "status": "active", "quote_eligible": True,
+             "source": {"source_id": "approved", "url": "https://example.invalid"},
+             "verification": {"status": "verified", "conditions_confirmed": True, "open_questions": []},
+             "validity": {"verified_at": "2026-11-30T00:00:00Z", "revalidate_after": "2026-12-01T00:00:00Z", "expires_at": None},
+             "scope": {"market": "RU", "currency": "RUB", "grade": 7, "academic_year": "2026/2027", "tariff": "approved", "contract_type": "platform_access",
+                       "duration": {"confirmed": True}, "attestation": "included", "GIA": {"confirmed": True}, "services": {"complete": True}},
+             "eligibility": {"confirmed": True}, "price": {"amount": 10, "qualifier": "exact", "unit_label": "year"}}
+    data["offers"] = [offer]
+    data["runtime_configuration"].update(price_publication_enabled=True, approved_price_source_ids=["approved"], freshness_max_age_hours=24)
+    request = {"market": "RU", "currency": "RUB", "grade": 7, "academic_year": "2026/2027", "tariff": "approved", "contract_type": "platform_access"}
+    picked = select_offers(data, request, now="2026-11-30T12:00:00Z")
+    assert len(picked) == 1 and picked[0]["price"]["amount"] == 10
+    assert validate_claims("Цена 10 RUB в год", picked)
+    assert not validate_claims("Цена 11 RUB в год", picked)
+    assert select_offers(data, {**request, "grade": 8}, now="2026-11-30T12:00:00Z") == []
+    assert select_offers(data, request, now="2026-12-02T00:00:00Z") == []
+
+
+def test_invalid_candidate_leaves_last_good_catalog_untouched(tmp_path):
+    old = DEFAULT_CATALOG.read_bytes()
+    existing = tmp_path / "catalog.json"
+    existing.write_bytes(old)
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"schema_version":"wrong"}', encoding="utf-8")
+    with pytest.raises(CatalogError):
+        install(bad, existing, note="attempt invalid", now=datetime.now(timezone.utc))
+    assert existing.read_bytes() == old
+    assert not (tmp_path / "commercial_catalog_history" / "changes.jsonl").exists()
+
+
+def test_valid_manual_install_snapshots_prior_and_logs_change(tmp_path):
+    existing = tmp_path / "catalog.json"
+    prior = DEFAULT_CATALOG.read_bytes()
+    existing.write_bytes(prior)
+    candidate = tmp_path / "candidate.json"
+    data = json.loads(prior)
+    candidate.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    digest = install(candidate, existing, note="reviewed diagnostic snapshot", now=datetime(2026, 11, 30, tzinfo=timezone.utc))
+    assert len(digest) == 64
+    validate_catalog(json.loads(existing.read_text(encoding="utf-8")))
+    history = tmp_path / "commercial_catalog_history"
+    assert list(history.glob("*.json"))
+    change = json.loads((history / "changes.jsonl").read_text(encoding="utf-8"))
+    assert change["note"] == "reviewed diagnostic snapshot"
