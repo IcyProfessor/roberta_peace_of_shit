@@ -24,6 +24,17 @@ class SQLiteStore:
         self._ensure_columns('conversation_turns', {'sent_chunks':'INTEGER DEFAULT 0','fragments_json':'TEXT'})
         self._ensure_columns('chat_state', {'hold_notice_at':'REAL','lead_temperature':'TEXT','lead_score':'INTEGER','lead_urgency':'TEXT','lead_notes':'TEXT'})
         self._ensure_columns('chat_state', {'qualification_json':"TEXT DEFAULT '{}'"})
+        # V2.1 sales funnel state: stage/readiness/objections survive restarts and
+        # are stored per chat; legacy lead_* columns are kept untouched.
+        self._ensure_columns('chat_state', {
+            'stage':'TEXT',
+            'request_kind':'TEXT',
+            'readiness':'TEXT',
+            'last_customer_intent':'TEXT',
+            'open_questions_json':'TEXT',
+            'objections_json':'TEXT',
+            'next_step':'TEXT',
+        })
         self.db.execute("UPDATE conversation_turns SET delivery_status='uncertain' WHERE delivery_status='pending'")
         self.db.commit()
 
@@ -40,6 +51,8 @@ class SQLiteStore:
         r = self.rows('SELECT * FROM chat_state WHERE chat_id=?', (chat_id,))[0]
         r['facts'] = json.loads(r.pop('facts_json'))
         r['qualification'] = json.loads(r.pop('qualification_json', '{}') or '{}')
+        r['open_questions'] = json.loads(r.pop('open_questions_json', '{}') or '{}')
+        r['objections'] = json.loads(r.pop('objections_json', '[]') or '[]')
         r['bot_paused'] = bool(r['bot_paused'])
         return r
 
@@ -93,16 +106,30 @@ class SQLiteStore:
     def update_context(self, chat_id, source_message_id=None, children_updates=None, service_requests_updates=None, **facts):
         state = self.state(chat_id)
         qualification_updates=facts.pop('qualification_updates',None)
-        if set(facts) - {'customer_type','country','timezone','academic_year','lead_temperature','lead_score','lead_urgency','lead_notes'}: raise ValueError('Unsupported customer field')
+        if set(facts) - {'customer_type','country','timezone','academic_year','lead_temperature','lead_score','lead_urgency','lead_notes','stage','request_kind','readiness','last_customer_intent','next_step','open_questions','objections'}: raise ValueError('Unsupported customer field')
         if 'customer_type' in facts and facts['customer_type'] not in ('new','renewal','unknown'): raise ValueError('Invalid customer type')
         if 'lead_temperature' in facts and facts['lead_temperature'] not in ('cold','warm','hot','support'): raise ValueError('Invalid lead temperature')
         if 'lead_urgency' in facts and facts['lead_urgency'] not in ('low','normal','high'): raise ValueError('Invalid lead urgency')
         if 'lead_score' in facts and (type(facts['lead_score']) is not int or not 0 <= facts['lead_score'] <= 10): raise ValueError('Invalid lead score')
         if 'lead_notes' in facts and (not isinstance(facts['lead_notes'],str) or len(facts['lead_notes'])>1000): raise ValueError('Invalid lead notes')
+        if 'stage' in facts and facts['stage'] not in ('entry','qualification','needs','recommendation','objection','decision','handoff','service','closed_won','closed_lost'): raise ValueError('Invalid stage')
+        if 'request_kind' in facts and facts['request_kind'] not in ('sales','support','information','complaint','mixed'): raise ValueError('Invalid request kind')
+        if 'readiness' in facts and facts['readiness'] not in ('unknown','exploring','comparing','selected','ready_to_buy','declined'): raise ValueError('Invalid readiness')
+        if 'last_customer_intent' in facts and (not isinstance(facts['last_customer_intent'],str) or len(facts['last_customer_intent'])>500): raise ValueError('Invalid last customer intent')
+        if 'next_step' in facts and (not isinstance(facts['next_step'],str) or len(facts['next_step'])>500): raise ValueError('Invalid next step')
+        if 'open_questions' in facts:
+            v=facts['open_questions']
+            if not isinstance(v,list) or len(v)>20 or any(not isinstance(x,str) or len(x)>300 for x in v): raise ValueError('Invalid open questions')
+            facts['open_questions_json']=json.dumps(v,ensure_ascii=False); facts.pop('open_questions')
+        if 'objections' in facts:
+            v=facts['objections']
+            if not isinstance(v,list) or len(v)>20 or any((not isinstance(x,dict)) or set(x)-{'text','status'} or not isinstance(x.get('text'),str) or len(x['text'])>300 or x.get('status','open') not in ('open','answered','returned') for x in v): raise ValueError('Invalid objections')
+            facts['objections_json']=json.dumps(v,ensure_ascii=False); facts.pop('objections')
         with self.db:
             for key, value in facts.items():
                 self.db.execute(f'UPDATE chat_state SET {key}=? WHERE chat_id=?',(value,chat_id))
-                state['facts'][key] = {'value':value,'updated_at':now(),'source_message_id':source_message_id}
+                if key not in ('open_questions_json','objections_json'):
+                    state['facts'][key] = {'value':value,'updated_at':now(),'source_message_id':source_message_id}
             self.db.execute('UPDATE chat_state SET facts_json=?,updated_at=? WHERE chat_id=?',(json.dumps(state['facts'],ensure_ascii=False),now(),chat_id))
             if qualification_updates is not None:
                 if not isinstance(qualification_updates,dict) or len(qualification_updates)>40 or any(not isinstance(k,str) or len(k)>80 or not isinstance(v,str) or len(v)>1000 for k,v in qualification_updates.items()): raise ValueError('Invalid qualification updates')

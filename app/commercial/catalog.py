@@ -146,21 +146,94 @@ def select_offers(catalog: dict[str, Any], request: dict[str, Any], *, now: str 
     return result[:limit]
 
 
-_MONEY = re.compile(r"(?<!\w)(?:[$€£]\s?\d|\d[\d ,.]*\s?(?:RUB|USD|EUR|руб\.?|₽))", re.I)
+_MONEY = re.compile(
+    # Currency-adjacent amounts: "$500", "1100 USD", "50 000 ₽", "1100 руб."
+    r"(?<![\w-])(?:(?P<cur1>[$€£])\s?(?P<num1>\d[\d ,.\u00a0]*)|(?P<num2>\d[\d ,.\u00a0]*)\s?(?P<cur2>RUB|USD|EUR|руб(?:лей|ля|ль|лями|лях||\.)|₽))(?![\w-])",
+    re.I,
+)
+_MONTHLY_HINT = re.compile(r"в\s+месяц|за\s+месяц|месячн|/\s*мес\b|per\s+month", re.I)
+_SCALED_MONEY = re.compile(r"(?<![\w-])(?P<num>\d+(?:[.,]\d+)?)\s*(?P<scale>тыс(?:яч\w*|\.)?|млн|миллион\w*)\s*(?P<cur>руб(?:лей|ля|ль|лями|лях|\.)|RUB|₽|USD|\$|EUR|€|GBP|£)(?![\w-])", re.I)
+
+
+def _claim_currency(match) -> str | None:
+    cur = (match.group("cur1") or match.group("cur2") or "").strip()
+    if not cur:
+        return None
+    if cur == "$":
+        return "USD"
+    if cur == "€":
+        return "EUR"
+    if cur == "£":
+        return "GBP"
+    if cur == "₽" or cur.upper() == "RUB" or cur.lower().startswith("???"):
+        return "RUB"
+    if cur.upper() == "USD":
+        return "USD"
+    if cur.upper() == "EUR":
+        return "EUR"
+    return None
+
+
+def _claim_amount(match) -> int | None:
+    num = match.group("num1") or match.group("num2")
+    if not num:
+        return None
+    plain = re.sub(r"[\u00a0 ]", "", num)
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+", plain):  # 1,100 grouping
+        digits = plain.replace(",", "")
+    elif re.fullmatch(r"\d+[.,]\d+", plain):  # decimal remainder
+        digits = plain.split(",")[0].split(".")[0]
+    else:
+        digits = re.sub(r"[^\d]", "", plain)
+    return int(digits) if digits else None
 
 
 def validate_claims(text: str, selected: list[dict[str, Any]]) -> bool:
-    """Check monetary claims against authorized projected offers (conservative)."""
-    claims = _MONEY.findall(text or "")
-    if not claims:
+    """Check monetary claims against authorized projected offers (conservative).
+
+    Fixes the reproduced defects: float amounts, the $-prefix capture bug
+    ("Cena $5" capturing only a partial span), and currency/tariff checks.
+    Percent discounts are not monetary claims (validated via promotion records).
+    """
+    text = text or ""
+    money_claims = [(m, _claim_amount(m), _claim_currency(m)) for m in _MONEY.finditer(text)]
+    covered = {m.span() for m, _, _ in money_claims}
+    for match in _SCALED_MONEY.finditer(text):
+        if any(not (match.end() <= a or match.start() >= b) for a, b in covered):
+            continue
+        try:
+            base = float(match.group("num").replace(",", "."))
+        except ValueError:
+            continue
+        scale = 1_000_000 if match.group("scale").lower().startswith(("???", "???????")) else 1_000
+        cur = match.group("cur")
+        currency = "RUB" if cur == "?" or cur.upper() == "RUB" or cur.lower().startswith("???") else "USD" if cur == "$" or cur.upper() == "USD" else "EUR" if cur == "?" or cur.upper() == "EUR" else "GBP" if cur == "?" or cur.upper() == "GBP" else None
+        money_claims.append((match, round(base * scale), currency))
+    if not money_claims:
         return True
     if not selected:
         return False
-    for claim in claims:
-        digits = re.sub(r"\D", "", claim).lstrip("0")
-        currency = ("USD" if "$" in claim else "EUR" if "€" in claim else
-                    "GBP" if "£" in claim else "RUB" if re.search(r"RUB|руб|₽", claim, re.I) else None)
-        if not any(digits == re.sub(r"\D", "", str(item["price"]["amount"])).lstrip("0")
-                   and (currency is None or currency == item.get("currency")) for item in selected):
+    for match, amount, currency in money_claims:
+        if amount is None:
+            continue
+        # A monthly-payment figure requires its own verified payment plan; a
+        # verified annual offer does not authorize a monthly equivalent.
+        if _MONTHLY_HINT.search(text[max(0, match.start() - 40):match.end() + 40]):
+            return False
+        ok = False
+        for item in selected:
+            price = item.get("price", {})
+            offer_amount = price.get("amount")
+            if isinstance(offer_amount, bool) or not isinstance(offer_amount, (int, float)):
+                continue
+            if int(offer_amount) != amount:
+                continue
+            offer_currency = price.get("currency") or item.get("currency")
+            if currency is None or currency == offer_currency:
+                # Tariff/grade scope applicability is already enforced by
+                # select_offers on the request scope, not just digit matching.
+                ok = True
+                break
+        if not ok:
             return False
     return True
