@@ -53,6 +53,7 @@ async def test_success_ack_pause_duplicate_actual_contact():
     store = SQLiteStore(':memory:')
     notify = AsyncMock()
     runtime = AgentRuntime(store, None, None, config(), notify)
+    store.update_context(123, handoff_consent=True)
     batch = [{'message_id': 1}]
     staged = result()
     staged.handoffs.append(dict(staged.handoffs[0], reason='другая формулировка'))
@@ -88,6 +89,7 @@ async def test_invalid_summary_or_reason(field, value):
 async def test_notification_failure_no_pause_no_false_ack(error, status, attempts):
     store = SQLiteStore(':memory:'); notify = AsyncMock(side_effect=error)
     runtime = AgentRuntime(store, None, None, config(), notify)
+    store.update_context(123, handoff_consent=True)
     for _ in range(2):
         reply = await runtime.commit(123, [{'message_id': 1}], 1, result(), lambda: True)
         assert 'Передала' not in reply and not store.state(123)['bot_paused']
@@ -116,6 +118,7 @@ async def test_worker_one_notification_one_ack_then_pause():
     c = config(debounce_seconds=0)
     store = SQLiteStore(':memory:'); notify = AsyncMock(); send = AsyncMock()
     runtime = AgentRuntime(store, None, None, c, notify)
+    store.update_context(123, handoff_consent=True)
     runtime.generate = AsyncMock(return_value=result())
     manager = ConversationManager(store, runtime, send, c)
     await manager.enqueue(123, 1, 'Да, передайте для оформления')
@@ -134,6 +137,7 @@ async def test_new_input_during_notification_gets_factual_ack_and_stays_pending(
         await manager.enqueue(123, 2, 'Спасибо, жду')
     notifier = AsyncMock(side_effect=notify)
     runtime = AgentRuntime(store, None, None, c, notifier)
+    store.update_context(123, handoff_consent=True)
     staged = result(); staged.content = 'STALE GENERATED TEXT MUST NOT BE SENT'
     runtime.generate = AsyncMock(return_value=staged)
     manager = ConversationManager(store, runtime, send, c)

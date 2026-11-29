@@ -42,8 +42,54 @@ COMMERCIAL_TOOL = tool('search_commercial_offers', {'grade':{'type':'integer'},'
 COMMERCIAL_TOOL['function']['description'] = ('Find current verified, exactly applicable offers in the dynamic commercial catalog. '
     'An empty result means no offer is currently verified for the supplied scope; never infer or quote observations.')
 
-# Full set kept for compatibility and for turns that need current product facts.
-TOOLS=[CATALOG_TOOL,COMMERCIAL_TOOL,tool('get_customer_context',{}),UPDATE_TOOL,HANDOFF_TOOL]
+# One structured model response per ordinary turn. Retrieval and commercial
+# lookup are prepared by the application before generation; model-authored state
+# remains a proposal validated and committed by Python.
+TURN_SUBMISSION_TOOL = tool('submit_turn', {
+    'reply': {'type':'string','minLength':1,'maxLength':6000},
+    'state_patch': {
+        'type':'object',
+        'properties': {
+            'customer_type': {'type':'string','enum':['new','renewal','unknown']},
+            'country': S, 'academic_year': S,
+            'stage': {'type':'string','enum':['entry','qualification','needs','recommendation','objection','decision','handoff','service','closed_won','closed_lost']},
+            'request_kind': {'type':'string','enum':['sales','support','information','complaint','mixed']},
+            'readiness': {'type':'string','enum':['unknown','exploring','comparing','selected','ready_to_buy','declined']},
+            'lead_temperature': {'type':'string','enum':['cold','warm','hot','support']},
+            'lead_urgency': {'type':'string','enum':['low','normal','high']},
+            'last_customer_intent': {'type':'string','maxLength':500},
+            'next_step': {'type':'string','maxLength':500},
+            'open_questions': {'type':'array','items':S,'maxItems':20},
+            'resolved_open_questions': {'type':'array','items':S,'maxItems':20},
+            'objections': {'type':'array','items':{'type':'object','properties':{'text':S,'status':{'type':'string','enum':['open','answered','returned']}},'required':['text','status'],'additionalProperties':False},'maxItems':20},
+            'qualification_updates': {'type':'object','additionalProperties':{'type':'string'}},
+            'children_updates': {'type':'array','items':{'type':'object','properties':{k:({'type':['integer','null']} if 'grade' in k else {'type':['boolean','null']} if k=='attends_local_school' else S) for k in ['label','current_grade','target_grade','completed_grade','attends_local_school','notes','academic_year']},'required':['label'],'additionalProperties':False},'maxItems':10},
+        },
+        'additionalProperties':False,
+    },
+    'recommendation': {
+        'type':'object','properties':{
+            'child_label': S,'primary_tariff': S,'alternative_tariff': S,
+            'reason': {'type':'string','maxLength':500},
+        },'additionalProperties':False,
+    },
+    'handoff_proposal': {
+        'type':'object','properties':{
+            'requested': {'type':'boolean'},'reason': {'type':'string','maxLength':300},
+            'summary': {'type':'string','maxLength':2500},'client_consent': {'type':'boolean'},
+        },'required':['requested'],'additionalProperties':False,
+    },
+}, ['reply','state_patch','recommendation','handoff_proposal'])
+TURN_SUBMISSION_TOOL['function']['description'] = (
+    'Return exactly one complete turn: customer-facing reply, confirmed-fact state patch, '
+    'one primary recommendation (optional one alternative), and handoff proposal. '
+    'Do not use this tool to assert an action was executed. Python validates and commits the patch; '
+    'handoff is executed only after consent and is confirmed separately. Keep unresolved objections '
+    'and open questions; explicitly set answered/resolved only when the customer concern was addressed.')
 
-# No first-turn restrictions: context is preloaded; topic skills replace legacy guidance.
-TURN_TOOLS = [CATALOG_TOOL, COMMERCIAL_TOOL, UPDATE_TOOL, HANDOFF_TOOL]
+# Legacy tools remain available to compatibility callers and tests.
+TOOLS=[CATALOG_TOOL,COMMERCIAL_TOOL,tool('get_customer_context',{}),UPDATE_TOOL,HANDOFF_TOOL]
+# Structured one-call turn contract is the primary runtime path. Legacy tools
+# remain for compatibility and specifically justified follow-up lookups.
+TURN_TOOLS = [TURN_SUBMISSION_TOOL, CATALOG_TOOL, COMMERCIAL_TOOL, UPDATE_TOOL, HANDOFF_TOOL]
+

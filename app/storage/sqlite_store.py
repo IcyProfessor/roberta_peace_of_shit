@@ -34,6 +34,8 @@ class SQLiteStore:
             'open_questions_json':'TEXT',
             'objections_json':'TEXT',
             'next_step':'TEXT',
+            'recommendation_json':'TEXT',
+            'handoff_consent':'INTEGER',
         })
         self.db.execute("UPDATE conversation_turns SET delivery_status='uncertain' WHERE delivery_status='pending'")
         self.db.commit()
@@ -53,6 +55,8 @@ class SQLiteStore:
         r['qualification'] = json.loads(r.pop('qualification_json', '{}') or '{}')
         r['open_questions'] = json.loads(r.pop('open_questions_json', '[]') or '[]')
         r['objections'] = json.loads(r.pop('objections_json', '[]') or '[]')
+        r['recommendation'] = json.loads(r.pop('recommendation_json', '{}') or '{}')
+        r['handoff_consent'] = bool(r.get('handoff_consent')) if r.get('handoff_consent') is not None else None
         r['bot_paused'] = bool(r['bot_paused'])
         return r
 
@@ -106,7 +110,7 @@ class SQLiteStore:
     def update_context(self, chat_id, source_message_id=None, children_updates=None, service_requests_updates=None, **facts):
         state = self.state(chat_id)
         qualification_updates=facts.pop('qualification_updates',None)
-        if set(facts) - {'customer_type','country','timezone','academic_year','lead_temperature','lead_score','lead_urgency','lead_notes','stage','request_kind','readiness','last_customer_intent','next_step','open_questions','objections'}: raise ValueError('Unsupported customer field')
+        if set(facts) - {'customer_type','country','timezone','academic_year','lead_temperature','lead_score','lead_urgency','lead_notes','stage','request_kind','readiness','last_customer_intent','next_step','open_questions','resolved_open_questions','objections','recommendation','handoff_consent'}: raise ValueError('Unsupported customer field')
         if 'customer_type' in facts and facts['customer_type'] not in ('new','renewal','unknown'): raise ValueError('Invalid customer type')
         if 'lead_temperature' in facts and facts['lead_temperature'] not in ('cold','warm','hot','support'): raise ValueError('Invalid lead temperature')
         if 'lead_urgency' in facts and facts['lead_urgency'] not in ('low','normal','high'): raise ValueError('Invalid lead urgency')
@@ -121,6 +125,28 @@ class SQLiteStore:
             v=facts['open_questions']
             if not isinstance(v,list) or len(v)>20 or any(not isinstance(x,str) or len(x)>300 for x in v): raise ValueError('Invalid open questions')
             facts['open_questions_json']=json.dumps(v,ensure_ascii=False); facts.pop('open_questions')
+        if 'resolved_open_questions' in facts:
+            resolved=facts.pop('resolved_open_questions')
+            if not isinstance(resolved,list) or len(resolved)>20 or any(not isinstance(x,str) or len(x)>300 for x in resolved): raise ValueError('Invalid resolved open questions')
+            existing=json.loads(self.db.execute('SELECT open_questions_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '[]')
+            remaining=[q for q in existing if not any(q.casefold().strip()==r.casefold().strip() for r in resolved)]
+            facts['open_questions_json']=json.dumps(remaining,ensure_ascii=False)
+        if 'open_questions' in facts:
+            v=facts['open_questions']
+            if not isinstance(v,list) or len(v)>20 or any(not isinstance(x,str) or len(x)>300 for x in v): raise ValueError('Invalid open questions')
+            existing=json.loads(self.db.execute('SELECT open_questions_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '[]')
+            merged=list(existing)
+            for q in v:
+                if not any(q.casefold().strip()==e.casefold().strip() for e in merged): merged.append(q)
+            facts['open_questions_json']=json.dumps(merged,ensure_ascii=False)
+            facts.pop('open_questions')
+        if 'recommendation' in facts:
+            v=facts.pop('recommendation')
+            if not isinstance(v,dict) or set(v)-{'child_label','primary_tariff','alternative_tariff','reason'} or any(not isinstance(x,str) or len(x)>500 for x in v.values()): raise ValueError('Invalid recommendation')
+            existing=json.loads(self.db.execute('SELECT recommendation_json FROM chat_state WHERE chat_id=?',(chat_id,)).fetchone()[0] or '{}')
+            existing.update(v)
+            facts['recommendation_json']=json.dumps(existing,ensure_ascii=False)
+        if 'handoff_consent' in facts and facts['handoff_consent'] not in (True,False,None): raise ValueError('Invalid handoff consent')
         if 'objections' in facts:
             v=facts['objections']
             if not isinstance(v,list) or len(v)>20 or any((not isinstance(x,dict)) or set(x)-{'text','status'} or not isinstance(x.get('text'),str) or len(x['text'])>300 or x.get('status','open') not in ('open','answered','returned') for x in v): raise ValueError('Invalid objections')

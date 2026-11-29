@@ -22,5 +22,6 @@ async def test_handoff_card_contains_lead_score_temperature_and_urgency():
     async def notify(recipient,card): calls.append(card); return 'notified'
     runtime=AgentRuntime(store,None,None,Config(handoff_enabled=True,handoff_chat_id=77),notify)
     result=AgentResult('draft',handoffs=[{'reason':'help','summary':'short','client_consent':True}])
+    store.update_context(1, handoff_consent=True)
     await runtime.commit(1,[{'message_id':1}],1,result,lambda:True)
     assert all(text in calls[0] for text in ('hot','8','high','срочно'))

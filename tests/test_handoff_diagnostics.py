@@ -31,6 +31,7 @@ async def test_notification_diagnostic_metadata_only(caplog, definite, code):
             'reason': 'PRIVATE_REASON', 'summary': 'PRIVATE_SUMMARY',
             'client_consent': True,
         }])
+        store.update_context(123, handoff_consent=True)
         await runtime.commit(123, [{'message_id': 1}], 1, staged, lambda: True)
         row = store.rows('SELECT handoff_key, status FROM handoffs')[0]
         assert row['status'] == ('failed' if definite else 'uncertain')

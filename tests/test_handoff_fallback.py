@@ -29,6 +29,7 @@ async def test_saved_fallback_does_not_pause_or_claim_notification():
     config=Config(handoff_enabled=True,handoff_chat_id=77,handoff_username='roshlight')
     runtime=AgentRuntime(store,None,None,config,notify)
     result=AgentResult('draft',handoffs=[{'reason':'help','summary':'short','client_consent':True}])
+    store.update_context(1, handoff_consent=True)
     reply=await runtime.commit(1,[{'message_id':1}],1,result,lambda:True)
     assert store.rows('SELECT status FROM handoffs')==[{'status':'saved_fallback'}]
     assert not store.state(1)['bot_paused'] and 'уведом' in reply
@@ -41,5 +42,6 @@ async def test_saved_fallback_does_not_pause_or_claim_notification():
 async def test_none_notifier_return_remains_compatible_and_pauses():
     store=SQLiteStore(':memory:'); runtime=AgentRuntime(store,None,None,Config(handoff_enabled=True,handoff_chat_id=77),AsyncMock(return_value=None))
     result=AgentResult('draft',handoffs=[{'reason':'help','summary':'short','client_consent':True}])
+    store.update_context(1, handoff_consent=True)
     await runtime.commit(1,[{'message_id':1}],1,result,lambda:True)
     assert store.rows('SELECT status FROM handoffs')==[{'status':'notified'}] and store.state(1)['bot_paused']

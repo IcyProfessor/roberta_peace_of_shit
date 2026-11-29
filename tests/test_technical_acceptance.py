@@ -136,6 +136,9 @@ async def test_A11_handoff():
     async def notify(*args): notices.append(args)
     runtime=AgentRuntime(s,None,KnowledgeRetriever(),Config(handoff_enabled=True,handoff_chat_id='99'),notify)
     b=[{'message_id':1,'raw_text':'да'}]; result=AgentResult('ok',handoffs=[{'reason':'help','summary':'x','client_consent':True}])
+    s.update_context(1, handoff_consent=True)
+    s.update_context(2, handoff_consent=True)
+    s.update_context(3, handoff_consent=True)
     await runtime.commit(1,b,1,result,lambda:True); await runtime.commit(1,b,1,result,lambda:True)
     assert len(notices)==1 and s.state(1)['bot_paused']
     await m.enqueue(1,2,'later'); assert not out
