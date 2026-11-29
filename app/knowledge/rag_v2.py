@@ -126,22 +126,31 @@ class RagV2:
         self.vector_db = Path(vector_db) if vector_db else VECTOR_DB
         self.fts_db = Path(fts_db) if fts_db else FTS_DB
         self.metrics = {"search_calls": 0, "vector": 0, "fts": 0, "fts_fallback": 0, "errors": 0}
+        # The verified matrix is loaded and checked once, not on every query.
+        # Integrity checks (hashes, identity, route) still run at first load.
+        self._cached_matrix = None
+        self._cached_model = None
 
     def _vector_data(self):
+        if self._cached_matrix is not None:
+            return self._cached_matrix, self._cached_model
         if self.vector_db == VECTOR_DB:
-            return _index(self.chunks)
-        # Test fixture path still validates the lab row/metadata shape and unit vectors.
-        with sqlite3.connect(f"file:{self.vector_db.as_posix()}?mode=ro", uri=True) as db:
-            rows = db.execute("SELECT id,dimension,metadata,vector FROM vectors ORDER BY id").fetchall()
-        if [r[0] for r in rows] != [c["id"] for c in self.chunks]:
-            raise ValueError("Fixture vector index IDs mismatch")
-        vectors = np.asarray([np.frombuffer(r[3], dtype=np.float32) for r in rows])
-        if any(r[1] != vectors.shape[1] or json.loads(r[2]) != c for r, c in zip(rows, self.chunks)):
-            raise ValueError("Fixture vector index metadata/dimension mismatch")
-        norms = np.linalg.norm(vectors, axis=1)
-        if not np.isfinite(vectors).all() or not np.allclose(norms, 1, atol=1e-5):
-            raise ValueError("Fixture vectors must be finite unit vectors")
-        return vectors, MODEL
+            matrix, model = _index(self.chunks)
+        else:
+            # Test fixture path still validates the lab row/metadata shape and unit vectors.
+            with sqlite3.connect(f"file:{self.vector_db.as_posix()}?mode=ro", uri=True) as db:
+                rows = db.execute("SELECT id,dimension,metadata,vector FROM vectors ORDER BY id").fetchall()
+            if [r[0] for r in rows] != [c["id"] for c in self.chunks]:
+                raise ValueError("Fixture vector index IDs mismatch")
+            vectors = np.asarray([np.frombuffer(r[3], dtype=np.float32) for r in rows])
+            if any(r[1] != vectors.shape[1] or json.loads(r[2]) != c for r, c in zip(rows, self.chunks)):
+                raise ValueError("Fixture vector index metadata/dimension mismatch")
+            norms = np.linalg.norm(vectors, axis=1)
+            if not np.isfinite(vectors).all() or not np.allclose(norms, 1, atol=1e-5):
+                raise ValueError("Fixture vectors must be finite unit vectors")
+            matrix, model = vectors, MODEL
+        self._cached_matrix, self._cached_model = matrix, model
+        return matrix, model
 
     def _embed(self, text):
         if self.embedder is None:

@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -52,7 +53,7 @@ def _project_chunk(row):
 
 # Short greeting/ack/confirmation turns do not need an embedding call or
 # eight product chunks. Substantive questions always retrieve.
-_GREETING_RE = re.compile(r'^(привет|здравствуй|добрый\s+(?:день|вечер|утро)|добрый|хай|приветствую|hi|hello|пока|до\s+свидания|спасибо|благодарю|окей|ок|ок|хорошо|ладно|понятно|угу|ага|да|нет|ага)[\s!.,)]*$', re.I)
+_GREETING_RE = re.compile(r'^(привет|здравствуй(?:те)?|добрый\s+(?:день|вечер|утро)|добрый|хай|приветствую|hi|hello|пока|до\s+свидания|спасибо|благодарю|окей|ок|хорошо|ладно|понятно|угу|ага|да|нет)[\s!.,)]*$', re.I)
 
 def _needs_retrieval(text, history):
     stripped = re.sub(r'\s+', ' ', text).strip()
@@ -178,7 +179,7 @@ class AgentRuntime:
         if self.config.handoff_enabled and chat_id == self.config.handoff_chat_id:
             raise PermissionError('Manager chat is excluded from consultation')
         text='\n'.join(m['raw_text'] for m in batch); context=self.store.context(chat_id)
-        history=self.store.history(chat_id)[-30:]
+        history=self.store.history(chat_id)[-8:]
         # Retrieve stable school knowledge once before generation. The new runtime
         # consumes the frozen RAG corpus; legacy topic/stage skills are not loaded.
         # The query is built from the current intent plus confirmed facts, not from
@@ -187,7 +188,9 @@ class AgentRuntime:
         if self.uses_rag_v2 and _needs_retrieval(text, history):
             try:
                 query=_retrieval_query(text, context, history)
-                retrieved=self.retriever.search(query, history_context='', state=context, mode='semantic', k=8)
+                # The sync embedding HTTP call and matrix math must not block
+                # the event loop: two chats stay responsive during slow APIs.
+                retrieved=await asyncio.to_thread(self.retriever.search, query, history_context='', state=context, mode='semantic', k=8)
                 retrieval_status='vector' if retrieved else 'no_knowledge'
             except Exception as exc:
                 retrieval_status='provider_error'
@@ -236,7 +239,7 @@ class AgentRuntime:
                             rows=retrieved
                         else:
                             query=_retrieval_query(requested_query, context, history)
-                            rows=self.retriever.search(query, history_context='', state=context, mode='semantic', k=8)
+                            rows=await asyncio.to_thread(self.retriever.search, query, history_context='', state=context, mode='semantic', k=8)
                         value=[_project_chunk(r) for r in rows]
                     elif name=='search_commercial_offers':
                         if self.commercial_catalog is None:
@@ -273,9 +276,17 @@ class AgentRuntime:
         result.confirmed_handoff_ack = None
         if self.config.handoff_enabled and chat_id == self.config.handoff_chat_id: return None
         if not is_current() or result.stale: return None
-        for update in result.updates:
-            try: self.store.update_context(chat_id,source_message_id=batch[-1]['message_id'],**update)
-            except Exception: pass
+        if result.updates:
+            if not is_current(): return None
+            try:
+                # Apply the turn's staged state updates atomically. Invalid state
+                # is observable and never silently treated as committed.
+                with self.store.db:
+                    for update in result.updates:
+                        self.store.update_context(chat_id,source_message_id=batch[-1]['message_id'],**update)
+            except Exception as exc:
+                logger.error('customer state commit failed chat=%s revision=%s exception_class=%s', chat_id, revision, type(exc).__name__)
+                raise
         answer=result.content
         for h in result.handoffs:
             if h.get('client_consent') is not True: continue

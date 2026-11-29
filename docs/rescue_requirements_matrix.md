@@ -6,27 +6,31 @@
 
 | Требование | Источник | Место | Дефект | Изменение | Проверка |
 |---|---|---|---|---|---|
-| Полная sales policy в system prompt | ТЗ §4; RAG-пакет system_prompt.md | prompts/system.md | 3534 симв., роль «ассистента», нет рекомендаций/возражений/next steps | Новый канонический промпт V2.1 (~5.5КБ) из 3 источников | Главный regression-диалог на живом API |
-| stage/readiness/request_kind в state | ТЗ §5; dialogue_policy.json; dialogue_state.example.json | sqlite_store.py + tools.py | Только legacy cold/warm/hot | Добавлены поля + JSON-колонки objections/open_questions с миграцией | Юнит-тест миграции и валидации (пройден локально) |
+| Полная sales policy в system prompt | ТЗ §4; RAG-пакет system_prompt.md | prompts/system.md | 3534 симв., роль «ассистента», нет рекомендаций/возражений/next steps | Новый канонический промпт V2.1 (~5.5КБ) из 3 источников | Live replay 2026-11-29 (reports/main-regression.json): рекомендация на ходу 4, сравнение тарифов, работа с возражениями. **Не принят**: готовность оформить не привела к передаче; state частично расходится с ответами; 215K входных токенов на 9 ходов — слишком дорого |
+| stage/readiness/request_kind в state | ТЗ §5 | sqlite_store.py + tools.py | Только legacy cold/warm/hot | Поля + JSON-колонки objections/open_questions, миграция | Юнит-тест миграции (пройден) |
 | Retrieval-запрос из намерения+фактов | ТЗ §6 | runtime.py | Склейка history[-6:] любых ролей | `_retrieval_query`: факты+цель, анафоры через state | Локальный тест (пройден) |
-| Метаданные чанков модели | ТЗ §6 | runtime.py | Только id/text/title/provenance | `_project_chunk`: scope, limits, stages, handoff, dynamic_fields | В live regression |
-| Приветствие без retrieval | ТЗ §12 | runtime.py | 8 чанков на «Добрый вечер» | `_needs_retrieval` фильтр | Локальный тест (пройден) |
+| Метаданные чанков модели | ТЗ §6 | runtime.py | Только id/text/title/provenance | `_project_chunk`: scope, limits, stages, handoff, dynamic_fields | Контракт-тест (пройден) |
+| Приветствие без retrieval | ТЗ §12 | runtime.py | 8 чанков на «Добрый вечер» | `_needs_retrieval` фильтр | Локальный + контракт-тест (пройден) |
+| Готовность оформить = согласие на передачу | ТЗ §9; handoff_rules.md | prompts/system.md + tools.py | Бот спрашивал «Передать?» на «Давайте оформлять» | Policy: явная готовность оформить = consent для handoff, без повторного вопроса | Требуется новый live replay |
+| Молчаливое подавление ошибок state | ТЗ §2 | runtime.py commit | `except Exception: pass` | Атомарный commit пачки + логирование + raise | Требуется тест |
+| Длина истории | ТЗ §12 | runtime.py | 30 сообщений раздували каждый вызов | Сокращено до последних 8 | Требуется замер в новом replay |
 
 ## P0 — коммерческий слой
 
 | Требование | Источник | Место | Дефект | Изменение | Проверка |
 |---|---|---|---|---|---|
 | Рабочий versioned каталог, независимый от Lab | ТЗ §7 | app/commercial/catalog.py | Чтение lab-копии | Планируется: knowledge/commercial/catalog.json | — |
-| Исправленный validate_claims (Decimal, %, $, тариф/валюта) | ТЗ §7.3 | catalog.py:149–166 | 4 воспроизводимых дефекта | Планируется: структурированные claims | Контрпримеры из ТЗ |
+| Исправленный validate_claims | ТЗ §7.3 | catalog.py | 4 воспроизводимых дефекта | Исправлены: float, $-захват, «50 тысяч рублей», месячные, тариф/валюта | **11/11 контрпримеров пройдены** (scripts/check_validate_claims.py) |
 | Парсер реальных источников | ТЗ §7.1 | scripts/update_commercial_catalog.py | Ручной установщик | Планируется: fetch/parse/validate | — |
 
 ## P0 — RAG-интеграция
 
 | Требование | Источник | Место | Дефект | Изменение | Проверка |
 |---|---|---|---|---|---|
-| Асинхронный embedding | ТЗ §6 | rag_v2.py | Синхронный requests.post в async | Планируется | — |
+| Асинхронный embedding | ТЗ §6 | runtime.py | Синхронный requests.post блокирует event loop | `asyncio.to_thread` вокруг retrieval | Требуется тест 2 чатов параллельно |
 | Число чанков из manifest | ТЗ §6 | rag_v2.py:66 | Hard-coded 109/108 | Планируется | — |
-| Кэширование векторной матрицы | ТЗ §6 | rag_v2.py | Полная проверка на каждый запрос | Планируется | — |
+| Кэширование векторной матрицы | ТЗ §6 | rag_v2.py | Полная проверка индекса на каждый запрос | Кэш `_cached_matrix` после первой загрузки; integrity-проверки остаются при первой загрузке | Требуется тест |
+| Дубликат close в replay-скрипте | — | scripts/run_main_regression.py | llm.close() внутри цикла | Исправлено | Прогон завершился корректно |
 
 ## Сохранено без изменений
 

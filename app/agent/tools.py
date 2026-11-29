@@ -27,7 +27,8 @@ UPDATE_TOOL['function']['description'] = ('Stage confirmed facts and sales-funne
 
 HANDOFF_TOOL = tool('request_human_handoff',{'reason':{'type':'string','minLength':1,'maxLength':300},'summary':{'type':'string','minLength':1,'maxLength':2500},'client_consent':{'type':'boolean'}},['reason','summary','client_consent'])
 HANDOFF_TOOL['function']['description'] = ('Request transfer to the configured manager only with contextual client consent. '
-    'Readiness to buy is not payment success or automatically consent: ask one natural permission question if needed. '
+    'Readiness to buy is explicit consent to transfer for the purchase/registration step. Do not ask the customer to repeat consent when they say they are ready to enroll or want to proceed. '
+    'A direct request for a human is also consent. For other situations, ask one natural permission question if needed. '
     'Summary must concisely label situation/stage, needs per child, agreed option/tariff and verified public terms '
     '(currency, period, from qualifier, year uncertainty), unresolved questions and next action. '
     'Mark unknown facts unknown. No transcripts, passwords, codes, card data or sensitive documents. '

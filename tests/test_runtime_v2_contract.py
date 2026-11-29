@@ -44,8 +44,9 @@ async def test_ordinary_turn_is_one_call_with_compact_structured_state():
     assert payload['customer_state']['country'] == 'CA'
     assert payload['customer_state']['qualification'] == {'goal': 'math'}
     assert payload['customer_state']['children'][0]['current_grade'] == 6
-    assert payload['retrieved_school_knowledge'][0]['id'] == 'R001'
-    assert retriever.catalog_calls and len(retriever.catalog_calls) == 1
+    assert payload['retrieved_school_knowledge'] == []
+    assert payload['retrieval_status'] == 'skipped'
+    assert retriever.catalog_calls == []
 
 
 async def test_model_structured_updates_are_staged_not_persisted_by_generate():

@@ -51,7 +51,7 @@ class SQLiteStore:
         r = self.rows('SELECT * FROM chat_state WHERE chat_id=?', (chat_id,))[0]
         r['facts'] = json.loads(r.pop('facts_json'))
         r['qualification'] = json.loads(r.pop('qualification_json', '{}') or '{}')
-        r['open_questions'] = json.loads(r.pop('open_questions_json', '{}') or '{}')
+        r['open_questions'] = json.loads(r.pop('open_questions_json', '[]') or '[]')
         r['objections'] = json.loads(r.pop('objections_json', '[]') or '[]')
         r['bot_paused'] = bool(r['bot_paused'])
         return r
