@@ -6,12 +6,18 @@ from pathlib import Path
 import pytest
 
 from app.commercial.catalog import (CatalogError, DEFAULT_CATALOG, load_catalog,
-                                    select_offers, validate_catalog, validate_claims)
+                                    lookup_commercial_context, select_offers,
+                                    validate_catalog, validate_claims)
 from scripts.update_commercial_catalog import install
 
 
+LAB_DIAGNOSTIC_CATALOG = (Path(__file__).resolve().parents[1] / "EdPalm_RAG_Lab" /
+                          "EdPalm_RAG_Lab" / "edpalm_rag_v1" / "edpalm_rag_v1" /
+                          "commercial_data.json")
+
+
 def sample():
-    return load_catalog()
+    return load_catalog(LAB_DIAGNOSTIC_CATALOG)
 
 
 def test_diagnostic_snapshot_has_eight_nonquotable_observations_and_no_offers():
@@ -80,3 +86,12 @@ def test_valid_manual_install_snapshots_prior_and_logs_change(tmp_path):
     assert list(history.glob("*.json"))
     change = json.loads((history / "changes.jsonl").read_text(encoding="utf-8"))
     assert change["note"] == "reviewed diagnostic snapshot"
+
+
+def test_published_working_catalog_stays_fail_closed_until_scope_confirmed():
+    working = load_catalog(DEFAULT_CATALOG)
+    assert working["runtime_configuration"]["price_publication_enabled"] is False
+    assert working["offers"] == []
+    assert len(working["observations"]) >= 348
+    assert select_offers(working, {"grade": 8, "market": "RU", "academic_year": "2026/2027"},
+                         now="2026-12-01T16:00:00Z") == []

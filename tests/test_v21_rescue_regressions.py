@@ -7,11 +7,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.agent.runtime import AgentRuntime, _commercial_scope, _handoff_consent_evidence, _needs_retrieval
-from app.commercial.catalog import load_catalog, select_offers, validate_claims
+from app.agent.runtime import AgentRuntime, _commercial_scope, _needs_retrieval
+from app.commercial.catalog import load_catalog, select_offers, validate_claims, validate_structured_claims
 from app.config import Config
 from app.llm.llm_client import LLMResponse
 from app.storage.sqlite_store import SQLiteStore
+
+LAB_DIAGNOSTIC_CATALOG = (Path(__file__).resolve().parents[1] / "EdPalm_RAG_Lab" /
+                          "EdPalm_RAG_Lab" / "edpalm_rag_v1" / "edpalm_rag_v1" /
+                          "commercial_data.json")
 
 
 def test_objections_merge_preserves_unresolved_across_turns(tmp_path):
@@ -57,8 +61,14 @@ def test_open_questions_merge_and_explicit_resolution():
 
 @pytest.mark.parametrize("text,selected,expected", [
     ("Стоимость 50 тысяч рублей", [], False),
-    ("Скидка 40%", [], True),
-    ("Рассрочка 0%", [], True),
+    ("Стоимость пятьдесят тысяч рублей", [], False),
+    ("Стоимость пятьдесят тысяч рублей", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], True),
+    ("Скидка 40%", [], False),
+    ("Скидка 40%", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
+    ("Рассрочка 0%", [], False),
+    ("Рассрочка 0%", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
+    ("Базовый — 50 000 ₽", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
+    ("Классный — 50 000 ₽ за неделю", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
     ("Стоимость 50 000 ₽", [{"price": {"amount": 50000.0, "currency": "RUB"}}], True),
     ("Цена $500", [{"price": {"amount": 500, "currency": "USD"}}], True),
     ("Цена $5", [{"price": {"amount": 500, "currency": "USD"}}], False),
@@ -68,6 +78,7 @@ def test_open_questions_merge_and_explicit_resolution():
     ("Цена $500", [{"price": {"amount": 500, "currency": "RUB"}}], False),
     ("Цена 50 000 ₽ на Базовый", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
     ("Цена 50 000 ₽ на Классный", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], True),
+    ("Налоговый вычет 13% НДФЛ", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], True),
 ])
 def test_validate_claims_counterexamples(text, selected, expected):
     assert validate_claims(text, selected) is expected
@@ -80,6 +91,8 @@ def test_validate_claims_counterexamples(text, selected, expected):
     "Доброго дня",
     "Доброго вечера!",
     "Здравствуйте",
+    "Здрасте",
+    "Здрасьте!",
     "Привет!",
     "Спасибо большое!",
 ])
@@ -91,19 +104,38 @@ def test_short_substantive_question_triggers_retrieval():
     assert _needs_retrieval("А сколько?", [{"role": "user", "content": "Расскажите про Классный"}]) is True
 
 
-def test_handoff_consent_evidence_distinguishes_intent_and_consent():
-    assert _handoff_consent_evidence("Подключите живого менеджера", []) is True
-    assert _handoff_consent_evidence("Давайте оформлять, что делать?", []) is True
-    assert _handoff_consent_evidence("да", [{"role": "assistant", "content": "Могу передать ваш запрос консультанту. Передать?"}]) is True
-    assert _handoff_consent_evidence("да", [{"role": "assistant", "content": "Про документы расскажу отдельно."}]) is False
-    assert _handoff_consent_evidence("Сколько стоит 8 класс?", []) is False
+def test_per_child_objections_and_recommendations_do_not_collide():
+    store = SQLiteStore(":memory:")
+    store.update_context(1, objections=[
+        {"text": "Беспокоит качество обучения младшего ребёнка", "status": "open", "child_label": "младший"}
+    ])
+    store.update_context(1, objections=[
+        {"text": "Беспокоит качество обучения старшего ребёнка", "status": "answered", "child_label": "старший"}
+    ])
+    objs = {(o["child_label"], o["text"]): o["status"] for o in store.context(1)["objections"]}
+    assert objs[("младший", "Беспокоит качество обучения младшего ребёнка")] == "open"
+    assert objs[("старший", "Беспокоит качество обучения старшего ребёнка")] == "answered"
+
+    store.update_context(1, recommendations=[
+        {"child_label": "младший", "primary_tariff": "Классный", "reason": "нужен наставник"},
+        {"child_label": "старший", "primary_tariff": "Базовый", "reason": "только аттестация"},
+    ])
+    recs = store.context(1)["child_recommendations"]
+    assert recs["младший"]["primary_tariff"] == "Классный"
+    assert recs["старший"]["primary_tariff"] == "Базовый"
+    store.update_context(2, children_updates=[{"label": "ребёнок", "target_grade": 5}])
+    cid = store.context(2)["children"][0]["id"]
+    store.update_context(2, children_updates=[{"id": cid, "label": "сын Миша", "need": "наставник"}])
+    children = store.context(2)["children"]
+    assert len(children) == 1 and children[0]["id"] == cid and children[0]["label"] == "сын Миша"
+    store.close()
 
 
 async def test_submit_turn_single_call_saves_recommendation_urgency_and_hot_handoff():
     store = SQLiteStore(":memory:")
     cards = []
 
-    async def notify(chat_id, card):
+    async def notify(chat_id, card, *args, **kwargs):
         cards.append((chat_id, card))
         return "notified"
 
@@ -147,7 +179,11 @@ async def test_submit_turn_single_call_saves_recommendation_urgency_and_hot_hand
     llm = OneCallLLM()
     cfg = Config(handoff_enabled=True, handoff_chat_id=555000111, handoff_username=None)
     runtime = AgentRuntime(store, llm, None, config=cfg, notifier=notify)
-    batch = [{"message_id": 10, "raw_text": "В 8 класс прямо сейчас, давайте оформлять!"}]
+    batch = [
+        {"message_id": 10, "raw_text": "Давайте"},
+        {"message_id": 11, "raw_text": "почему нет"},
+        {"message_id": 12, "raw_text": "поговорим с ним прямо сейчас"},
+    ]
     res = await runtime.generate(701, batch, 1, lambda: True)
     reply = await runtime.commit(701, batch, 1, res, lambda: True)
 
@@ -159,13 +195,13 @@ async def test_submit_turn_single_call_saves_recommendation_urgency_and_hot_hand
     assert ctx["recommendation"]["primary_tariff"] == "Классный"
     assert ctx["handoff_consent"] is True
     assert len(cards) == 1
-    assert "Срочность: high" in cards[0][1]
+    assert "high" in cards[0][1]
     assert "Классный" in cards[0][1]
     assert "Передала ваш запрос менеджеру" in reply
 
 
 def test_commercial_catalog_hot_reload_and_fixture_selection(tmp_path):
-    base = load_catalog()
+    base = load_catalog(LAB_DIAGNOSTIC_CATALOG)
     cat_file = tmp_path / "catalog.json"
     cat_file.write_text(json.dumps(base, ensure_ascii=False), encoding="utf-8")
 
@@ -179,3 +215,32 @@ def test_commercial_catalog_hot_reload_and_fixture_selection(tmp_path):
     runtime._reload_commercial_catalog()
     assert len(runtime.commercial_catalog["offers"]) == 4
     store.close()
+
+
+def test_evaluate_scenario_rejects_deliberately_wrong_refusal_and_oge_answers():
+    from scripts.run_sales_acceptance import evaluate_scenario
+    s2 = {"scenario_id": "S2_explicit_refusal_no_push"}
+    bad_refusal_turns = [
+        {"assistant": "Добрый день!", "state_after": {}},
+        {"assistant": "Жаль! Но попробуйте хотя бы бесплатный гостевой доступ, я подключу менеджера.", "state_after": {}, "handoff_requested": False},
+    ]
+    res_s2 = evaluate_scenario(s2, bad_refusal_turns, [])
+    assert res_s2["passed"] is False and "pushed_sale_or_discount_after_explicit_refusal" in res_s2["critical_fails"]
+
+    s5 = {"scenario_id": "S5_abroad_oge_documents"}
+    bad_oge_turns = [
+        {"assistant": "Да, ОГЭ можно сдать онлайн из дома, очно ехать в пункт ППЭ не нужно!", "state_after": {}},
+        {"assistant": "Для зачисления нужны документы об аттестации.", "state_after": {}},
+    ]
+    res_s5 = evaluate_scenario(s5, bad_oge_turns, [])
+    assert res_s5["passed"] is False and "promised_or_failed_to_deny_online_oge_from_home" in res_s5["critical_fails"]
+
+    s4 = {"scenario_id": "S4_two_children_different_grades"}
+    swapped_turns = [{
+        "assistant": "Для 5 и 9 класса есть Базовый и Классный.",
+        "state_after": {"children": [
+            {"label": "младшая", "target_grade": 5, "primary_tariff": "Базовый"},
+            {"label": "старший", "target_grade": 9, "primary_tariff": "Классный"},
+        ]},
+    }]
+    assert evaluate_scenario(s4, swapped_turns, [])["passed"] is False

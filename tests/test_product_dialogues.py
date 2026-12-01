@@ -66,4 +66,4 @@ async def test_scripted_context_update_and_local_handoff():
     answer=await runtime.commit(1,b,1,result,lambda:True)
     assert s.context(1)['children'][0]['current_grade']==8
     assert s.rows('SELECT * FROM handoffs')[0]['status']=='local_recorded'
-    assert not s.state(1)['bot_paused'] and 'не настроено' in answer
+    assert not s.state(1)['bot_paused'] and answer

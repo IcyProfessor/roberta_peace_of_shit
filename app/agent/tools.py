@@ -67,24 +67,105 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
             'lead_urgency': {'type':'string','enum':['low','normal','high']},
             'last_customer_intent': {'type':['string','null'],'maxLength':500},
             'next_step': {'type':['string','null'],'maxLength':500},
+            'decision_deadline_raw': {'type':['string','null'],'maxLength':300},
+            'active_child_label': {'type':['string','null'],'maxLength':120},
             'open_questions': {'type':'array','items':S,'maxItems':20,'description':'Unresolved questions or missing scope facts that affect offer selection, pricing or enrollment (e.g. country/market, confirmed last completed grade/documents, exact price for the grade and year). Add newly identified gaps; existing unresolved ones are merged automatically.'},
             'resolved_open_questions': {'type':'array','items':S,'maxItems':20,'description':'Exact open questions from customer_state.open_questions that the customer answered in this turn.'},
-            'objections': {'type':'array','items':{'type':'object','properties':{'text':S,'status':{'type':'string','enum':['open','answered','returned']}},'required':['text','status'],'additionalProperties':False},'maxItems':20},
+            'objections': {
+                'type':'array',
+                'items':{
+                    'type':'object',
+                    'properties':{
+                        'id':S,'text':S,
+                        'status':{'type':'string','enum':['open','answered','returned']},
+                        'child_label':S,'topic':S,'service_type':S,
+                    },
+                    'required':['text','status'],
+                    'additionalProperties':False,
+                },
+                'maxItems':20,
+            },
             'qualification_updates': {'type':'object','additionalProperties':{'type':'string'}},
-            'children_updates': {'type':'array','items':{'type':'object','properties':{k:({'type':['integer','null']} if 'grade' in k else {'type':['boolean','null']} if k=='attends_local_school' else S) for k in ['label','current_grade','target_grade','completed_grade','attends_local_school','notes','academic_year']},'required':['label'],'additionalProperties':False},'maxItems':10},
+            'children_updates': {
+                'type':'array',
+                'items':{
+                    'type':'object',
+                    'properties':{
+                        'id':{'type':['integer','null']},
+                        'label':S,
+                        'current_grade':{'type':['integer','null']},
+                        'target_grade':{'type':['integer','null']},
+                        'completed_grade':{'type':['integer','null']},
+                        'attends_local_school':{'type':['boolean','null']},
+                        'notes':S,'academic_year':S,'need':S,
+                        'primary_tariff':S,'alternative_tariff':S,'recommendation_reason':S,
+                        'commercial_offer_id':S,
+                        'quoted_amount':{'type':['integer','null']},
+                        'quoted_currency':S,
+                    },
+                    'required':['label'],
+                    'additionalProperties':False,
+                },
+                'maxItems':10,
+            },
+            'service_requests_updates': {
+                'type':'array',
+                'items':{
+                    'type':'object',
+                    'properties':{
+                        'id':{'type':'integer'},'child_label':S,'service_type':S,
+                        'status':{'type':'string','enum':['active','deferred','cancelled','completed']},
+                        'academic_year':S,'details':S,
+                    },
+                    'required':['service_type'],
+                    'additionalProperties':False,
+                },
+                'maxItems':10,
+            },
         },
         'additionalProperties':False,
     },
     'recommendation': {
         'type':'object','properties':{
             'child_label': S,'primary_tariff': S,'alternative_tariff': S,
-            'reason': {'type':'string','maxLength':500},
+            'reason': {'type':'string','maxLength':500},'need': {'type':'string','maxLength':300},
         },'additionalProperties':False,
+    },
+    'recommendations': {
+        'type':'array',
+        'items':{
+            'type':'object',
+            'properties':{
+                'child_label': S,'primary_tariff': S,'alternative_tariff': S,
+                'reason': {'type':'string','maxLength':500},'need': {'type':'string','maxLength':300},
+            },
+            'required':['child_label','primary_tariff'],
+            'additionalProperties':False,
+        },
+        'maxItems':10,
+        'description':'Per-child tariff recommendations when the family has multiple children with different grades or needs.',
+    },
+    'commercial_claims': {
+        'type':'array',
+        'items':{
+            'type':'object',
+            'properties':{
+                'offer_id':S,'promotion_id':S,'payment_plan_id':S,
+                'child_label':S,'tariff':S,'grade':{'type':['integer','null']},
+                'amount':{'type':['number','null']},'currency':S,'period':S,
+            },
+            'additionalProperties':False,
+        },
+        'maxItems':10,
+        'description':'Structured references to exact record IDs from commercial_lookup for every price, discount or payment plan mentioned in reply.',
     },
     'handoff_proposal': {
         'type':'object','properties':{
             'requested': {'type':'boolean'},'reason': {'type':'string','maxLength':300},
             'summary': {'type':'string','maxLength':2500},'client_consent': {'type':'boolean'},
+            'trigger': {'type':'string','enum':['direct_human_request','ready_to_enroll','after_permission_granted',
+                        'complex_case','documents_check','complaint','payment_issue','discount_review','other']},
+            'recommended_manager_action': {'type':'string','maxLength':500},
         },'required':['requested'],'additionalProperties':False,
     },
 }, ['reply','state_patch','recommendation','handoff_proposal'])

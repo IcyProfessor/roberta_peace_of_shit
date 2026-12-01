@@ -24,4 +24,4 @@ async def test_handoff_card_contains_lead_score_temperature_and_urgency():
     result=AgentResult('draft',handoffs=[{'reason':'help','summary':'short','client_consent':True}])
     store.update_context(1, handoff_consent=True)
     await runtime.commit(1,[{'message_id':1}],1,result,lambda:True)
-    assert all(text in calls[0] for text in ('hot','8','high','срочно'))
+    assert all(text in calls[0] for text in ('hot','8','high','Оценка лида'))

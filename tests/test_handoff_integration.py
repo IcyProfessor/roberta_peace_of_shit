@@ -51,7 +51,7 @@ async def test_verified_manager_plaintext_and_mismatch():
 
 async def test_success_ack_pause_duplicate_actual_contact():
     store = SQLiteStore(':memory:')
-    notify = AsyncMock()
+    notify = AsyncMock(return_value='notified')
     runtime = AgentRuntime(store, None, None, config(), notify)
     store.update_context(123, handoff_consent=True)
     batch = [{'message_id': 1}]
@@ -63,13 +63,13 @@ async def test_success_ack_pause_duplicate_actual_contact():
     recipient, summary = notify.call_args.args
     assert recipient == 939470249 and type(recipient) is int
     assert 'tg://user?id=123' in summary and 'Этап: готов к покупке' in summary
-    assert '@roshlight' in reply and 'Передала' in reply and 'оформлением' in reply
+    assert '@roshlight' in reply and 'Передала' in reply and 'оформления' in reply
     assert store.state(123)['bot_paused']
 
 
 @pytest.mark.parametrize('consent', [False, 'true', 1, None])
 async def test_consent_must_be_actual_true(consent):
-    store = SQLiteStore(':memory:'); notify = AsyncMock()
+    store = SQLiteStore(':memory:'); notify = AsyncMock(return_value='notified')
     runtime = AgentRuntime(store, None, None, config(), notify)
     r = result(); r.handoffs[0]['client_consent'] = consent
     await runtime.commit(123, [{'message_id': 1}], 1, r, lambda: True)
@@ -116,7 +116,7 @@ async def test_manager_inbound_and_recovery_excluded_stranger_allowed():
 async def test_worker_one_notification_one_ack_then_pause():
     import asyncio
     c = config(debounce_seconds=0)
-    store = SQLiteStore(':memory:'); notify = AsyncMock(); send = AsyncMock()
+    store = SQLiteStore(':memory:'); notify = AsyncMock(return_value='notified'); send = AsyncMock()
     runtime = AgentRuntime(store, None, None, c, notify)
     store.update_context(123, handoff_consent=True)
     runtime.generate = AsyncMock(return_value=result())
@@ -135,6 +135,7 @@ async def test_new_input_during_notification_gets_factual_ack_and_stays_pending(
     store = SQLiteStore(':memory:'); send = AsyncMock()
     async def notify(*args):
         await manager.enqueue(123, 2, 'Спасибо, жду')
+        return 'notified'
     notifier = AsyncMock(side_effect=notify)
     runtime = AgentRuntime(store, None, None, c, notifier)
     store.update_context(123, handoff_consent=True)

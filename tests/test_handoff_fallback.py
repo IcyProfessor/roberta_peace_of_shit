@@ -39,9 +39,9 @@ async def test_saved_fallback_does_not_pause_or_claim_notification():
     assert 'Передала' not in reply
 
 
-async def test_none_notifier_return_remains_compatible_and_pauses():
+async def test_unspecified_notifier_status_remains_uncertain_without_pause():
     store=SQLiteStore(':memory:'); runtime=AgentRuntime(store,None,None,Config(handoff_enabled=True,handoff_chat_id=77),AsyncMock(return_value=None))
     result=AgentResult('draft',handoffs=[{'reason':'help','summary':'short','client_consent':True}])
     store.update_context(1, handoff_consent=True)
     await runtime.commit(1,[{'message_id':1}],1,result,lambda:True)
-    assert store.rows('SELECT status FROM handoffs')==[{'status':'notified'}] and store.state(1)['bot_paused']
+    assert store.rows('SELECT status FROM handoffs')==[{'status':'uncertain'}] and not store.state(1)['bot_paused']

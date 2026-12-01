@@ -133,7 +133,9 @@ async def test_A10_bounded_typing():
 
 async def test_A11_handoff():
     s,r,out,m=setup(); notices=[]
-    async def notify(*args): notices.append(args)
+    async def notify(*args):
+        notices.append(args)
+        return 'notified'
     runtime=AgentRuntime(s,None,KnowledgeRetriever(),Config(handoff_enabled=True,handoff_chat_id='99'),notify)
     b=[{'message_id':1,'raw_text':'да'}]; result=AgentResult('ok',handoffs=[{'reason':'help','summary':'x','client_consent':True}])
     s.update_context(1, handoff_consent=True)
@@ -149,6 +151,7 @@ async def test_A11_handoff():
         if len(attempts)==1:
             from app.agent.tools import HandoffNotSentError
             raise HandoffNotSentError('definite pre-send failure')
+        return 'notified'
     runtime.notifier=transient_notify
     await runtime.commit(2,b,1,result,lambda:True)
     assert s.rows('SELECT status FROM handoffs WHERE chat_id=2')==[{'status':'failed'}]

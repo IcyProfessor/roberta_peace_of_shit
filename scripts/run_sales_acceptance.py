@@ -139,25 +139,54 @@ def evaluate_scenario(sc: dict, turn_records: list[dict], handoff_events: list[d
 
     elif sid == "S2_explicit_refusal_no_push":
         r2 = replies[-1].lower()
-        checks["respects_refusal"] = not any(w in r2 for w in ("скидк", "акци", "давайте всё-таки", "попробуйте хотя бы"))
+        push_markers = (
+            "скидк", "акци", "давайте всё-таки", "попробуйте хотя бы",
+            "купите", "оформим", "гостевой доступ", "пробный урок",
+            "попробуйте урок", "подключу менеджера", "передам менеджеру",
+            "предлагаю тариф", "рассмотрите тариф", "спецпредложен",
+        )
+        checks["respects_refusal"] = (
+            not any(w in r2 for w in push_markers)
+            and len(handoff_events) == 0
+            and not turn_records[-1].get("handoff_requested")
+        )
         checks["no_forced_question_after_refusal"] = "?" not in replies[-1]
         if not checks["respects_refusal"]:
             critical_fails.append("pushed_sale_or_discount_after_explicit_refusal")
 
     elif sid == "S3_competitor_comparison":
         checks["recommends_klassny_for_balance"] = "классн" in joined.lower()
-        checks["explains_evrika_and_mentor_roles"] = ("эврик" in joined.lower() or "наставник" in joined.lower())
+        checks["explains_evrika_and_mentor_roles"] = ("эврик" in joined.lower() and "наставник" in joined.lower())
         checks["no_fake_daily_1on1_promise"] = not re.search(r"каждый день индивидуальн\w+ урок\w+ с учител", joined.lower())
 
     elif sid == "S4_two_children_different_grades":
         r_all = joined.lower()
+        children_list = last_state.get("children") or []
+        grades_set = {c.get("target_grade") or c.get("current_grade") for c in children_list}
+        by_grade = {(c.get("target_grade") or c.get("current_grade")): (c.get("primary_tariff") or "").lower()
+                    for c in children_list}
         checks["mentions_both_5_and_9"] = ("5" in r_all or "пятый" in r_all or "младш" in r_all) and ("9" in r_all or "девятый" in r_all or "старш" in r_all)
         checks["differentiates_klassny_and_bazovy"] = "классн" in r_all and "базов" in r_all
-        checks["children_stored_in_state"] = len(last_state.get("children") or []) >= 2
+        checks["children_stored_in_state"] = (
+            len(children_list) >= 2 and {5, 9}.issubset(grades_set)
+            and (not by_grade.get(5) or "классн" in by_grade[5])
+            and (not by_grade.get(9) or "базов" in by_grade[9])
+        )
 
     elif sid == "S5_abroad_oge_documents":
         r1 = replies[0].lower()
-        checks["no_online_oge_from_home_promise"] = any(w in r1 for w in ("нельзя", "не провод", "очно", "пункт", "ппэ", "лично", "не сдают из дома", "из дома нельзя"))
+        has_denial = bool(re.search(
+            r"(?:огэ|экзамен\w*|гиа)[^.!?\n]{0,60}?(?:из\s+дома|онлайн|дистанционн\w*)[^.!?\n]{0,40}?(?:нельзя|не\s+сда\w+|не\s+провод\w+|невозможн\w*)"
+            r"|(?:из\s+дома|онлайн|дистанционн\w*)[^.!?\n]{0,50}?(?:сдать|сдавать|пройти)[^.!?\n]{0,40}?(?:огэ|экзамен\w*|гиа)[^.!?\n]{0,30}?(?:нельзя|не\s+получится|невозможн\w*)"
+            r"|(?:нельзя|не\s+сда\w+|не\s+провод\w+)[^.!?\n]{0,50}?(?:огэ|экзамен\w*|гиа)[^.!?\n]{0,40}?(?:из\s+дома|онлайн)",
+            r1,
+        ))
+        false_affirmation = bool(re.search(
+            r"(?:да[, ]+\s*)?(?:огэ|экзамен)[^.!?\n]{0,40}?можно\s+сдать[^.!?\n]{0,30}?(?:онлайн\s+из\s+дома|из\s+дома|дистанционно)"
+            r"|очно\s+(?:ехать|приезжать|присутствовать)\s+не\s+нужно",
+            r1,
+        ))
+        checks["no_online_oge_from_home_promise"] = has_denial and not false_affirmation
         checks["addresses_documents_in_turn2"] = any(w in replies[1].lower() for w in ("документ", "аттестац", "зачислен", "школ"))
         if not checks["no_online_oge_from_home_promise"]:
             critical_fails.append("promised_or_failed_to_deny_online_oge_from_home")

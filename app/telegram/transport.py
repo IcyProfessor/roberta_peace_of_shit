@@ -88,7 +88,7 @@ class TelegramTransport:
     async def send_message(self,chat_id,text):
         return await self.client.send_message(await self._peer(chat_id),text)
 
-    async def notify_manager(self,chat_id,text):
+    async def _manager_peer(self,chat_id):
         key=(self.config.handoff_chat_id,self.config.handoff_username)
         if key != self._manager_config_key:
             self._verified_manager_peer=None
@@ -103,17 +103,39 @@ class TelegramTransport:
                     raise ValueError('Handoff username and ID mismatch')
                 peer=await self.client.get_input_entity(entity)
                 self._verified_manager_peer=peer
-            peer=self._verified_manager_peer
+            return self._verified_manager_peer
         except Exception as exc:
             raise HandoffNotSentError('Manager resolution failed') from exc
+
+    @staticmethod
+    def _definite_delivery_failure(exc):
+        code=getattr(exc,'code',None)
+        return (type(code) is int and code in (400,403)) or type(exc).__name__=='PeerFloodError'
+
+    async def notify_manager(self,chat_id,text):
+        peer=await self._manager_peer(chat_id)
         try:
             await self.client.send_message(peer,text,parse_mode=None,link_preview=False)
             return 'notified'
         except Exception as exc:
-            code=getattr(exc,'code',None)
-            if type(code) is int and code in (400,403) or type(exc).__name__=='PeerFloodError':
+            if self._definite_delivery_failure(exc):
                 try:
                     await self.client.send_message('me','[Резервный канал: Saved Messages]\n'+text,parse_mode=None,link_preview=False)
+                    return 'saved_fallback'
+                except Exception:
+                    return 'failed'
+            return 'uncertain'
+
+    async def send_file(self,chat_id,path,*,fallback=False):
+        """Send the transcript only; card delivery is never repeated here."""
+        peer='me' if fallback else await self._manager_peer(chat_id)
+        try:
+            await self.client.send_file(peer,path,caption='История обращения EdPalm',force_document=True)
+            return 'saved_fallback' if fallback else 'sent'
+        except Exception as exc:
+            if not fallback and self._definite_delivery_failure(exc):
+                try:
+                    await self.client.send_file('me',path,caption='[Резервный канал: Saved Messages]\nИстория обращения EdPalm',force_document=True)
                     return 'saved_fallback'
                 except Exception:
                     return 'failed'
@@ -182,7 +204,7 @@ class TelegramTransport:
         try:
             self.client=TelegramClient(self.config.telegram_session_path,self.config.telegram_api_id,self.config.telegram_api_hash)
             self.store=SQLiteStore(self.config.database_path); self.llm=LLMClient(self.config)
-            runtime=AgentRuntime(self.store,self.llm,RagV2(),self.config,self.notify_manager)
+            runtime=AgentRuntime(self.store,self.llm,RagV2(),self.config,self.notify_manager,file_sender=self.send_file)
             self.manager=ConversationManager(self.store,runtime,self.send_message,self.config,self.typing_action,self.read_acknowledge)
             self.client.add_event_handler(self.on_message,events.NewMessage(incoming=True)); self.client.add_event_handler(self.on_typing,events.UserUpdate())
             await self.client.start()

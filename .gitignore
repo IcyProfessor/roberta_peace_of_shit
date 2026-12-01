@@ -47,3 +47,5 @@ PRIVATE_SOURCES/
 # Local exports of client chat state; never commit
 db_full.txt
 live-dialogue-eval*.json
+/knowledge/commercial/commercial_catalog_history/
+/reports/commercial/captures/
