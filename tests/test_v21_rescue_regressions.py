@@ -79,9 +79,33 @@ def test_open_questions_merge_and_explicit_resolution():
     ("Цена 50 000 ₽ на Базовый", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
     ("Цена 50 000 ₽ на Классный", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], True),
     ("Налоговый вычет 13% НДФЛ", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], True),
+    ("Цена — 50 тысяч", [], False),
+    ("Действует скидка двадцать процентов", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
+    ("Используйте промокод WHITEFRIDAY", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
+    ("Промокод WHITEFRIDAY уже закончился и не действует", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], True),
+    ("Рассрочка на 12 месяцев без переплаты", [{"name": "Классный", "price": {"amount": 50000, "currency": "RUB"}}], False),
+    ("Для 9 класса Классный стоит 80 000 ₽", [{"name": "Классный", "grade": 5, "price": {"amount": 80000, "currency": "RUB"}}], False),
+    ("На 2027/2028 год Классный стоит 80 000 ₽", [{"name": "Классный", "grade": 5, "academic_year": "2026/2027", "price": {"amount": 80000, "currency": "RUB"}}], False),
+    ("Тариф Заочный стоит 4 500 ₽ за год", [{"name": "Заочный", "grade": 5, "condition_key": "public_ru_moscow_registration", "price": {"amount": 4500, "currency": "RUB"}}], False),
+    ("Тариф Заочный стоит 4 500 ₽ за год (только с московской регистрацией)", [{"name": "Заочный", "grade": 5, "condition_key": "public_ru_moscow_registration", "price": {"amount": 4500, "currency": "RUB"}}], True),
 ])
 def test_validate_claims_counterexamples(text, selected, expected):
     assert validate_claims(text, selected) is expected
+
+
+def test_commercial_scope_explicit_overrides_and_per_child_year():
+    ctx = {
+        "country": "RU",
+        "academic_year": "2026/2027",
+        "children": [
+            {"label": "младшая", "current_grade": 5, "target_grade": 5, "academic_year": "2026/2027"},
+            {"label": "старший", "current_grade": 9, "target_grade": 9, "academic_year": "2027/2028"},
+        ],
+    }
+    assert _commercial_scope("Сколько на следующий учебный год?", ctx)["request"]["academic_year"] == "2027/2028"
+    assert _commercial_scope("Мы теперь в Германии, сколько стоит?", ctx)["request"]["market"] == "INTL"
+    elder = _commercial_scope("А сколько для старшего?", ctx)
+    assert elder["request"]["grade"] == 9 and elder["request"]["academic_year"] == "2027/2028"
 
 
 @pytest.mark.parametrize("greeting", [

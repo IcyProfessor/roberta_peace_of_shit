@@ -1,7 +1,7 @@
 """Validate/diff or atomically publish a reviewed full commercial catalog.
 
-No fetch, checkout or client notifications occur. Capturing a page does not
-approve any record or renew its verification timestamp.
+No fetch, checkout or client notifications occur. The sync candidate can renew
+unchanged approved public prices using corroborated source evidence.
 """
 import argparse
 from datetime import datetime, timezone
@@ -19,7 +19,7 @@ from scripts.sync_commercial_catalog import catalog_diff  # noqa: E402
 
 
 def install(candidate: Path, catalog: Path, *, note: str, now: datetime | None = None,
-            expected_sha256: str | None = None) -> str:
+            expected_sha256: str | None = None, history_dir: Path | None = None) -> str:
     if not note.strip():
         raise ValueError("a non-empty change note is required")
     raw = candidate.read_bytes()
@@ -30,8 +30,8 @@ def install(candidate: Path, catalog: Path, *, note: str, now: datetime | None =
     if "SYNTHETIC_TEST_FIXTURE" in str(new_data.get("purpose", "")):
         raise ValueError("synthetic test catalogs cannot be published")
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
-    history = catalog.parent / "commercial_catalog_history"
-    history.mkdir(exist_ok=True)
+    history = history_dir or catalog.parent / "commercial_catalog_history"
+    history.mkdir(parents=True, exist_ok=True)
     # Exclusive publication lock prevents two installers backing up/replacing the
     # same prior revision. Never delete another process's lock or fixed temp file.
     lock = catalog.with_name(catalog.name + ".publish.lock")
@@ -86,6 +86,7 @@ def main() -> None:
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
     parser.add_argument("--note", help="human-readable source/review summary (required for publication)")
     parser.add_argument("--expected-sha256", help="publish only the exact candidate bytes that were reviewed")
+    parser.add_argument("--history-dir", type=Path, help="optional directory for exact prior snapshots and append-only publication journals")
     parser.add_argument("--dry-run", action="store_true", help="validate and show diff/hash without changing any file")
     args = parser.parse_args()
     if args.dry_run:
@@ -98,7 +99,7 @@ def main() -> None:
         if not args.note:
             parser.error("--note is required for publication")
         print(json.dumps({"installed_sha256": install(args.candidate, args.catalog, note=args.note,
-                         expected_sha256=args.expected_sha256)}, ensure_ascii=True))
+                          expected_sha256=args.expected_sha256, history_dir=args.history_dir)}, ensure_ascii=True))
 
 
 if __name__ == "__main__":

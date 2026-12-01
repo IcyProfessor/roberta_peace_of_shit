@@ -49,9 +49,20 @@ def test_service_event_ignored():
     assert extract_message_text(media(action=object())) is None
 
 
-def test_controls_removed_and_length_capped():
+def test_controls_removed_and_full_text_preserved_in_history():
     text=extract_message_text(media(raw_text='a\x00\x07'+'x'*500, media=None))
-    assert text == 'a'+'x'*399
+    assert text == 'a'+'x'*500
+    store=SQLiteStore(':memory:')
+    try:
+        store.add_incoming(12, 44, text)
+        batch=store.buffered(12)
+        assert batch[0]['raw_text'] == text
+        turn=store.begin_delivery(12, 1, batch, 'reply')
+        store.complete_delivery(turn, 12, 1, batch, 'sent')
+        assert store.history(12)[0]['content'] == text
+        assert store.full_history(12)[0]['content'] == text
+    finally:
+        store.close()
 
 
 async def test_media_marker_passes_allowlist_and_is_persisted():

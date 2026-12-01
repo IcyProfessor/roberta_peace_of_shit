@@ -1,75 +1,83 @@
-# Commercial pipeline delivery — 2026-12-01
+# Commercial pipeline audit P0/P1 delivery — 2026-12-01
 
-Implemented within `scripts/sync_commercial_catalog.py`,
-`scripts/update_commercial_catalog.py`, the new
-`scripts/commercial_source_parser.py`, and pipeline tests/docs/artifacts.
-No runtime, storage, schema or working commercial catalog edits were made by
-this work unit. No commits, checkout actions or purchases were performed.
+Implemented and published within the assigned parser/sync/installer, catalog,
+fixture, pipeline-test and report files. No app code, Telegram, environment
+secrets, customer histories or financial records were modified by this work unit.
+No Git commit was made.
 
-The completed ordinary public HTTP capture at `2026-12-01T15:03:28Z`
-returned all seven source pages. It persisted 85 international cards and 255
-Russian price observations across pages, with 51 promotion, 9 payment and 3
-matcapital evidence records. The candidate contains the original eight
-diagnostics plus 340 new observations, zero offers, and publication disabled.
-Candidate SHA-256:
-`5399d61a9b058886753adcd60b78ec3c0a5a2d42e3003db291f80b3f5e01823c`.
+The final GET-only refresh at `2026-12-01T19:12:33Z` fetched all eight sources
+successfully: 85 international cards, 255 Russian observations across five
+pages, and 63 terms records. The homepage contains 51 unique Russian
+grade/tariff combinations. Each is compared independently with payment catalog
+`yearPrices` for 2026/2027 and 2027/2028 in both audit reports.
 
-Examples preserved as diagnostics: international `Классный`, grade 2,
-`$920`, and grade 8, `$1200`; Russian `Базовый`, grade 8, `24000 RUB`,
-and `Классный`, grade 8, `85000 RUB`. Source locators, raw evidence,
-unknown applicability fields and original promotional end dates are retained.
-The public CMS still advertises White Friday material whose end timestamp is
-`2026-11-27T20:59:00Z`; these records are explicitly expired. Nothing in this
-refresh proves a customer's payable price, current discount or financing
-schedule.
+The installed catalog contains 102 public rows: 82 cross-verified, quotable
+public prices and 20 blocked rows for conflicts or missing years. Unknown
+payment-catalog products remain observations. Complete contractual offers,
+promotions, payment plans and matcapital policies remain empty. Public quotes
+carry the manager-confirmed contract caveat; Заочный also carries the mandatory
+Moscow-registration condition and annual period. Its 4500 RUB price is confirmed
+only for 2026/2027. No config.js or DaData token was fetched or persisted.
 
-The fetcher no longer silently truncates international HTML at 10 MB. It
-rejects responses over 25 MB, records bounded retry failures, and returns a
-nonzero refresh exit for failed sources. Parser errors are visible in the
-manifest. Refresh never mutates the working catalog or synthetic fixture,
-enables publication, or renews existing verification dates.
+Grade 5 verified amounts: Базовый 19500, Базовый весь год 22500, Классный 80000,
+Персональный 250000 in both years; Заочный 4500 in 2026/2027. Grade 9/10/11
+discrepancies and year restrictions are explicitly retained, without selecting
+the higher amount or confusing the Personal + GIA scope with Personal.
 
-The installer supports `--dry-run`, a pinned `--expected-sha256`, an exclusive
-publication lock, unique staged files, exact prior snapshots, a prepared
-journal, and a successful-install log written after atomic replacement.
-Validation, hash mismatch, concurrent lock and simulated Windows rename
-failure paths are covered offline. A crash or I/O error after replacement
-but before the success log can leave a prepared-only journal entry; reconcile
-the actual catalog hash against that entry before retrying. Do not remove a
-publication lock while its owning process is active.
+The stored synthetic fixture and generator now conform to the embedded strict
+offer schema, including duration, GIA, price, conflict, validity and verification
+objects. Verified timestamp: `2026-12-01T15:00:00Z`; revalidation:
+`2026-12-08T15:00:00Z`; expiry: `2026-12-31T15:00:00Z`; max age: 168 hours.
+The installer continues to reject synthetic fixture publication.
 
-Commands and actual results:
+Routine sync renews unchanged approved IDs using both source captures and
+blocks changed, missing, conflicting or unknown rows. First-time public price
+approval requires the explicit `--approve-public-prices` flag. Sync writes a
+candidate; publication remains an explicit atomic installer operation.
+
+Actual commands and results:
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 scripts/sync_commercial_catalog.py
-# exit 0; 7 sources, 85 international cards, 255 Russian observations,
-# 63 terms, errors=[] (an earlier run returned exit 1 for TLS EOF failures)
+.\.venv\Scripts\python.exe -m pip install jsonschema
+# Installed jsonschema 4.26.0 into the existing .venv for strict schema checking.
+
+.\.venv\Scripts\python.exe -X utf8 scripts/sync_commercial_catalog.py --approve-public-prices
+# Final run: exit 0; eight sources; errors=[]; captured 2026-12-01T19:12:33Z.
+# Two earlier runs exited 1 for supplementary-page TLS EOF failures.
+# Bounded serial retry pass added; final capture succeeded.
+
+.\.venv\Scripts\python.exe -X utf8 -m pytest -q tests/test_commercial_source_pipeline.py
+# 17 passed in 24.50s on the final run, including strict JSON Schema validation, source loss,
+# changed/conflicting prices, changed conditions, new tariffs, daily run_sync,
+# and publication lock/hash/rename preservation.
 
 .\.venv\Scripts\python.exe -X utf8 scripts/update_commercial_catalog.py `
   --candidate reports/commercial/candidate_catalog.json --dry-run
-# exit 0; candidate validates, 340 observations added, no active collection changes
+# Exit 0; strict validation and diff successful.
 
-.\.venv\Scripts\python.exe -X utf8 -m pytest -q `
-  tests/test_commercial_source_pipeline.py tests/test_commercial_catalog_v2.py `
-  tests/test_school_catalog.py
-# 68 passed in 2.51s
-
-.\.venv\Scripts\python.exe -X utf8 -m py_compile `
-  scripts/commercial_source_parser.py scripts/sync_commercial_catalog.py `
-  scripts/update_commercial_catalog.py
-# exit 0
-
-.\.venv\Scripts\python.exe -X utf8 -m pytest -q
-# collection failed: tests/test_v21_rescue_regressions.py imports
-# _handoff_consent_evidence, currently absent from the concurrently edited
-# app/agent/runtime.py; runtime is coordinator-owned and was left untouched
+.\.venv\Scripts\python.exe -X utf8 scripts/update_commercial_catalog.py `
+  --candidate reports/commercial/candidate_catalog.json `
+  --expected-sha256 a93e0cd7edc7435d4af26f152031b95c5cd9cbb17656c67d2e423af1f7c556d4 `
+  --history-dir reports/commercial/publication_history `
+  --note 'Authorized audit P0/P1: 51 RU combinations checked; 82 year-specific public prices cross-verified, 20 blocked; seven-day revalidation; final contract conditions require manager confirmation'
+# Exit 0; installed hash matches the exact reviewed candidate.
 ```
 
-`git diff --check` passed for the pipeline edits. A secret-pattern scan of the
-changed scripts, docs, manifest and structured artifacts reported no matches.
-The exact HTML files are ordinary public-page captures; no customer histories,
-Telegram sessions, account credentials or private sources were collected.
+Publication SHA-256:
+`a93e0cd7edc7435d4af26f152031b95c5cd9cbb17656c67d2e423af1f7c556d4`.
+Prior bytes and append-only journals are preserved under
+`reports/commercial/publication_history/`. Existing history directories were
+left intact. The optional `--history-dir` keeps this work unit's artifacts inside
+its assigned scope.
 
-Refresh, review, exact-byte publication and Windows daily scheduling commands
-are in `docs/commercial-source-pipeline.md`. Scheduling and live publication
-were documented, not installed or enabled.
+Final verification: installed catalog bytes exactly equal the reviewed candidate;
+both audit reports are identical. `git diff --check` passed (only Windows line
+ending notices). A scan of all 29 report/capture/history files found no config.js
+file or configured DaData/API secret patterns. The fixture was regenerated using
+its original isolated evidence set, avoiding copying live public observations
+into synthetic test data.
+
+Daily scheduling is documented in `docs/commercial-source-pipeline.md`; no OS
+task was installed. This delivery verifies the source pipeline and catalog, not
+the separately owned runtime projection or Telegram behavior. Full contractual
+scope, individual prices and financial arrangements still require confirmation.

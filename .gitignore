@@ -49,3 +49,4 @@ db_full.txt
 live-dialogue-eval*.json
 /knowledge/commercial/commercial_catalog_history/
 /reports/commercial/captures/
+/reports/commercial/publication_history/

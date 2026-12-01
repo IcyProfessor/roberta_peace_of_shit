@@ -7,7 +7,8 @@ import pytest
 
 from app.commercial.catalog import (CatalogError, DEFAULT_CATALOG, load_catalog,
                                     lookup_commercial_context, select_offers,
-                                    validate_catalog, validate_claims)
+                                    select_public_prices, validate_catalog,
+                                    validate_claims)
 from scripts.update_commercial_catalog import install
 
 
@@ -88,10 +89,33 @@ def test_valid_manual_install_snapshots_prior_and_logs_change(tmp_path):
     assert change["note"] == "reviewed diagnostic snapshot"
 
 
-def test_published_working_catalog_stays_fail_closed_until_scope_confirmed():
-    working = load_catalog(DEFAULT_CATALOG)
+def test_published_working_catalog_exposes_verified_public_prices_with_conditions():
+    working = load_catalog(DEFAULT_CATALOG, allow_synthetic_fixture=False)
     assert working["runtime_configuration"]["price_publication_enabled"] is False
+    assert working["runtime_configuration"]["public_price_publication_enabled"] is True
     assert working["offers"] == []
-    assert len(working["observations"]) >= 348
-    assert select_offers(working, {"grade": 8, "market": "RU", "academic_year": "2026/2027"},
-                         now="2026-12-01T16:00:00Z") == []
+    assert len(working["public_prices"]) == 102
+    quotable = [r for r in working["public_prices"] if r.get("quote_eligible") is True]
+    blocked = [r for r in working["public_prices"] if r.get("quote_eligible") is False]
+    assert len(quotable) == 82 and len(blocked) == 20
+    now_iso = quotable[0]["validity"]["verified_at"]
+    ctx_g5 = lookup_commercial_context(
+        working, {"grade": 5, "market": "RU", "academic_year": "2026/2027"}, now=now_iso
+    )
+    assert ctx_g5["offers"] == []
+    by_name = {p["name"]: p for p in ctx_g5["public_prices"]}
+    assert by_name["Базовый"]["price"]["amount"] == 19500
+    assert by_name["Базовый весь год"]["price"]["amount"] == 22500
+    assert by_name["Классный"]["price"]["amount"] == 80000
+    assert by_name["Заочный"]["price"]["amount"] == 4500
+    assert by_name["Заочный"]["condition_key"] == "public_ru_moscow_registration"
+    assert any("московск" in c.lower() and "регистрац" in c.lower() for c in by_name["Заочный"]["conditions"])
+    assert by_name["Персональный"]["price"]["amount"] == 250000
+    assert len(ctx_g5["expired_promotions"]) >= 1
+
+    # Fixture catalog validates against full schema and is blocked when allow_synthetic_fixture=False
+    fixture_path = Path(__file__).resolve().parents[1] / "knowledge" / "commercial" / "test_fixture_catalog.json"
+    fix = load_catalog(fixture_path, allow_synthetic_fixture=True)
+    assert len(fix["offers"]) == 4
+    with pytest.raises(CatalogError, match="synthetic"):
+        load_catalog(fixture_path, allow_synthetic_fixture=False)

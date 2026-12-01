@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 class Config:
     api_key: str = field(default='', repr=False)
     base_url: str = 'https://api.aruhub.com/v1'
-    model: str = 'gemini-4-argon'
+    model: str = 'gpt-6-astra'
     strong_model: str = 'gpt-6-sol'
     telegram_api_id: int = 0
     telegram_api_hash: str = field(default='', repr=False)

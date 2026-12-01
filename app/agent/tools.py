@@ -152,12 +152,13 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
             'properties':{
                 'offer_id':S,'promotion_id':S,'payment_plan_id':S,
                 'child_label':S,'tariff':S,'grade':{'type':['integer','null']},
+                'market':S,'academic_year':S,
                 'amount':{'type':['number','null']},'currency':S,'period':S,
             },
             'additionalProperties':False,
         },
         'maxItems':10,
-        'description':'Structured references to exact record IDs from commercial_lookup for every price, discount or payment plan mentioned in reply.',
+        'description':'Structured references to exact record IDs from commercial_lookup (offers or public_prices) for every price, discount or payment plan mentioned in reply.',
     },
     'handoff_proposal': {
         'type':'object','properties':{

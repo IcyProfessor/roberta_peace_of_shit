@@ -92,6 +92,10 @@ class ConversationManager:
                 log.info('generation completed chat=%s revision=%s elapsed_seconds=%.3f',chat_id,revision,time.monotonic()-started)
                 if not current() or result.stale:
                     immediate=True; continue
+                # commit may notify the manager and export a transcript BEFORE
+                # the customer send below. Its confirmed_handoff_ack is only a
+                # planned reply: _deliver_transcript must omit it from delivered
+                # history or explicitly label it as planned until send succeeds.
                 answer=await self.runtime.commit(chat_id,batch,revision,result,current)
                 # A confirmed external action remains factual when newer input
                 # arrives during notification. Only its runtime-authored receipt

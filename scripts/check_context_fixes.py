@@ -53,4 +53,23 @@ assert raw1 == 'прямо сейчас' and y1 == '2026/2027'
 raw2, y2 = _extract_relative_deadline('Рассматриваем перевод в следующем учебном году')
 assert 'следующем' in raw2 and y2 == '2027/2028'
 print('PASS relative deadlines:', (raw1, y1), (raw2, y2))
+
+# 5. Audit P1: explicit message overrides stored country/year, and per-child academic_year is respected
+sc_next_year = _commercial_scope('Сколько на следующий учебный год?', ctx_single)
+assert sc_next_year['request']['academic_year'] == '2027/2028', sc_next_year
+sc_germany = _commercial_scope('Мы теперь в Германии, сколько стоит?', {**ctx_single, 'country': 'RU'})
+assert sc_germany['request']['market'] == 'INTL', sc_germany
+ctx_two_diff_years = {
+    'country': 'RU',
+    'academic_year': '2026/2027',
+    'children': [
+        {'label': 'младшая', 'current_grade': 5, 'target_grade': 5, 'academic_year': '2026/2027'},
+        {'label': 'старший', 'current_grade': 9, 'target_grade': 9, 'academic_year': '2027/2028'},
+    ],
+    'qualification': {},
+    'open_questions': [],
+}
+sc_elder_year = _commercial_scope('А сколько для старшего?', ctx_two_diff_years)
+assert sc_elder_year['request']['grade'] == 9 and sc_elder_year['request']['academic_year'] == '2027/2028', sc_elder_year
+print('PASS explicit message overrides & per-child academic_year')
 print('ALL CONTEXT FIXES OK')

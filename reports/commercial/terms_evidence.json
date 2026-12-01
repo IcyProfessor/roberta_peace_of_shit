@@ -18,7 +18,7 @@
     "source": {
       "source_id": "PW_EDPALM_MAIN",
       "url": "https://www.edpalm-school.online/",
-      "captured_at": "2026-12-01T15:33:18Z",
+      "captured_at": "2026-12-01T19:12:33Z",
       "content_hash": "15a9fb97754fa3b6a35a16fa7e73279c2c24913f5577c0a3f9996c5b001c2ffc",
       "locator": "dom:p[4201]"
     },
@@ -50,9 +50,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "dom:h3[1109]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "dom:h3[1108]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -84,9 +84,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "dom:h3[1121]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "dom:h3[1120]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -118,9 +118,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "dom:h3[1146]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "dom:h3[1145]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -150,9 +150,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "dom:p[1160]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "dom:p[1159]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -186,9 +186,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][0]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][0]"
     },
     "structured_source": {
       "_id": "1ee31a5f-239b-4f4a-8d9d-5e46f886f142",
@@ -255,9 +255,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][1]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][1]"
     },
     "structured_source": {
       "_id": "ae07f7f0-3d0c-4d55-90bf-2ce1bffcaa72",
@@ -322,9 +322,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][2]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][2]"
     },
     "structured_source": {
       "_id": "e4c34662-60f2-48fc-b2a9-3c1534b3413e",
@@ -389,9 +389,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][3]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][3]"
     },
     "structured_source": {
       "_id": "b5c7c4cd-2012-4e37-9812-6eff9b878eb3",
@@ -454,9 +454,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][4]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][4]"
     },
     "structured_source": {
       "_id": "60717cab-ade1-4580-9de9-fbfed2472317",
@@ -521,9 +521,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][5]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][5]"
     },
     "structured_source": {
       "_id": "f07e4811-bc7b-48cd-ba9e-2eace241295d",
@@ -584,9 +584,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][6]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][6]"
     },
     "structured_source": {
       "_id": "e7c53f44-17cd-4976-9621-48ed57698a4f",
@@ -649,9 +649,9 @@
     "source": {
       "source_id": "PW_HSS_MAIN",
       "url": "https://hss.center/",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "7d1efe20dc3f3f4b3b86223fb5cadd21cac2da53a8c9d3e7b1da74ad719fe2da",
-      "locator": "next_f:18:$[3][\"banners\"][7]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "5b8e7d04fd8ea242e037ac383e8c365000ca1117585124d172162deaf24dadc5",
+      "locator": "next_f:17:$[3][\"banners\"][7]"
     },
     "structured_source": {
       "_id": "7d87628e-ed0b-4257-871c-21f0b47cd430",
@@ -714,8 +714,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "dom:p[526]"
     },
     "structured_source": {},
@@ -748,8 +748,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "dom:p[626]"
     },
     "structured_source": {},
@@ -782,8 +782,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "dom:h3[651]"
     },
     "structured_source": {},
@@ -816,8 +816,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "dom:p[652]"
     },
     "structured_source": {},
@@ -850,8 +850,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "dom:h3[661]"
     },
     "structured_source": {},
@@ -886,8 +886,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][0]"
     },
     "structured_source": {
@@ -955,8 +955,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][1]"
     },
     "structured_source": {
@@ -1022,8 +1022,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][2]"
     },
     "structured_source": {
@@ -1089,8 +1089,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][3]"
     },
     "structured_source": {
@@ -1154,8 +1154,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][4]"
     },
     "structured_source": {
@@ -1221,8 +1221,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][5]"
     },
     "structured_source": {
@@ -1284,8 +1284,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][6]"
     },
     "structured_source": {
@@ -1349,8 +1349,8 @@
     "source": {
       "source_id": "PW_HSS_GRADUATES",
       "url": "https://hss.center/graduates",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0ff6330c4f21d49d9d3876a6ec9457d9670bc234be10893867038da565698834",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "7decb84de4fba5790f647206e2e49d8431a786ef65dd1d20c13f58a6c69f0bbe",
       "locator": "next_f:1b:$[3][\"banners\"][7]"
     },
     "structured_source": {
@@ -1416,8 +1416,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][0]"
     },
     "structured_source": {
@@ -1485,8 +1485,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][1]"
     },
     "structured_source": {
@@ -1552,8 +1552,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][2]"
     },
     "structured_source": {
@@ -1619,8 +1619,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][3]"
     },
     "structured_source": {
@@ -1684,8 +1684,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][4]"
     },
     "structured_source": {
@@ -1751,8 +1751,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][5]"
     },
     "structured_source": {
@@ -1814,8 +1814,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][6]"
     },
     "structured_source": {
@@ -1879,8 +1879,8 @@
     "source": {
       "source_id": "PW_HSS_PERSONAL",
       "url": "https://hss.center/personal",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "40ebe8fef8c40da6b2aca4bc575844b4db3bb395a18699daa1d89e13688453b1",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "c6e94e4f5dc94e2e4d4d5069c5afde1b5d1af0b3ff1f389dab5041ff70ba4590",
       "locator": "next_f:1b:$[3][\"banners\"][7]"
     },
     "structured_source": {
@@ -1946,8 +1946,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][0]"
     },
     "structured_source": {
@@ -2015,8 +2015,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][1]"
     },
     "structured_source": {
@@ -2082,8 +2082,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][2]"
     },
     "structured_source": {
@@ -2149,8 +2149,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][3]"
     },
     "structured_source": {
@@ -2214,8 +2214,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][4]"
     },
     "structured_source": {
@@ -2281,8 +2281,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][5]"
     },
     "structured_source": {
@@ -2344,8 +2344,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][6]"
     },
     "structured_source": {
@@ -2409,8 +2409,8 @@
     "source": {
       "source_id": "PW_HSS_DIGITAL",
       "url": "https://hss.center/digital-school",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "548ad56a7219837b55ca7b95c01b69e7a5f085a22ab7a8d6fe81791440da8082",
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "ae88a5873b36675674e1241cffdb61ec24e336ce293b4c54f446b629a543536e",
       "locator": "next_f:1b:$[3][\"banners\"][7]"
     },
     "structured_source": {
@@ -2474,9 +2474,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "dom:h3[419]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "dom:h3[418]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -2508,9 +2508,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "dom:h4[518]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "dom:h4[517]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -2542,9 +2542,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "dom:p[519]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "dom:p[518]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -2576,9 +2576,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "dom:h4[524]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "dom:h4[523]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -2610,9 +2610,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "dom:h4[536]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "dom:h4[535]"
     },
     "structured_source": {},
     "verification_gaps": [
@@ -2644,9 +2644,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][0]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][0]"
     },
     "structured_source": {
       "_id": "1ee31a5f-239b-4f4a-8d9d-5e46f886f142",
@@ -2713,9 +2713,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][1]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][1]"
     },
     "structured_source": {
       "_id": "ae07f7f0-3d0c-4d55-90bf-2ce1bffcaa72",
@@ -2780,9 +2780,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][2]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][2]"
     },
     "structured_source": {
       "_id": "e4c34662-60f2-48fc-b2a9-3c1534b3413e",
@@ -2847,9 +2847,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][3]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][3]"
     },
     "structured_source": {
       "_id": "b5c7c4cd-2012-4e37-9812-6eff9b878eb3",
@@ -2912,9 +2912,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][4]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][4]"
     },
     "structured_source": {
       "_id": "60717cab-ade1-4580-9de9-fbfed2472317",
@@ -2979,9 +2979,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][5]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][5]"
     },
     "structured_source": {
       "_id": "f07e4811-bc7b-48cd-ba9e-2eace241295d",
@@ -3042,9 +3042,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][6]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][6]"
     },
     "structured_source": {
       "_id": "e7c53f44-17cd-4976-9621-48ed57698a4f",
@@ -3107,9 +3107,9 @@
     "source": {
       "source_id": "PW_HSS_ATTESTATION",
       "url": "https://hss.center/online-attestation",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "86aad025a6334d6015b882b50480819e9a22bd03bffd29c72cde8730d0755e88",
-      "locator": "next_f:1b:$[3][\"banners\"][7]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "b8539895c04177b03cc2738ec0eff7f9ee62857d306785a3017062dbaea28ec2",
+      "locator": "next_f:1a:$[3][\"banners\"][7]"
     },
     "structured_source": {
       "_id": "7d87628e-ed0b-4257-871c-21f0b47cd430",
@@ -3174,9 +3174,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][0]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][0]"
     },
     "structured_source": {
       "_id": "1ee31a5f-239b-4f4a-8d9d-5e46f886f142",
@@ -3243,9 +3243,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][1]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][1]"
     },
     "structured_source": {
       "_id": "ae07f7f0-3d0c-4d55-90bf-2ce1bffcaa72",
@@ -3310,9 +3310,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][2]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][2]"
     },
     "structured_source": {
       "_id": "e4c34662-60f2-48fc-b2a9-3c1534b3413e",
@@ -3377,9 +3377,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][3]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][3]"
     },
     "structured_source": {
       "_id": "b5c7c4cd-2012-4e37-9812-6eff9b878eb3",
@@ -3442,9 +3442,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][4]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][4]"
     },
     "structured_source": {
       "_id": "60717cab-ade1-4580-9de9-fbfed2472317",
@@ -3509,9 +3509,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][5]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][5]"
     },
     "structured_source": {
       "_id": "f07e4811-bc7b-48cd-ba9e-2eace241295d",
@@ -3572,9 +3572,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][6]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][6]"
     },
     "structured_source": {
       "_id": "e7c53f44-17cd-4976-9621-48ed57698a4f",
@@ -3637,9 +3637,9 @@
     "source": {
       "source_id": "PW_HSS_CORRESPONDENCE",
       "url": "https://hss.center/correspondence",
-      "captured_at": "2026-12-01T15:33:18Z",
-      "content_hash": "0874bab7ee0d874b46245643c8dd119f294b37ce42cfb4ce98d6cbfb01337e32",
-      "locator": "next_f:1b:$[3][\"banners\"][7]"
+      "captured_at": "2026-12-01T19:12:33Z",
+      "content_hash": "181a767f39f44b1a541e362f3612ba3f8d1d7f5344967edbc3a7ddb3faff29a3",
+      "locator": "next_f:1a:$[3][\"banners\"][7]"
     },
     "structured_source": {
       "_id": "7d87628e-ed0b-4257-871c-21f0b47cd430",

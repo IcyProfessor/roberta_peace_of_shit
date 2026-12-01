@@ -32,7 +32,9 @@ def extract_message_text(event) -> str | None:
         if marker is None and getattr(event,'media',None): marker='[Клиент отправил вложение]'
     text=(marker + (' '+caption if caption else '')) if marker else caption
     text=''.join(ch for ch in text if unicodedata.category(ch) != 'Cc')
-    text=text[:400].strip()
+    # Keep the complete cleaned message for incoming_messages and transcripts.
+    # Any model context budget belongs at generation, not at ingestion.
+    text=text.strip()
     return text or None
 
 class ProcessLock:

@@ -55,6 +55,30 @@ def source_ref(source: dict, locator: str) -> dict:
     return {key: source[key] for key in ("source_id", "url", "captured_at", "content_hash")} | {"locator": locator}
 
 
+def parse_pay_catalog(text: str, source: dict) -> list[dict]:
+    """Read explicit yearPrices only; never fall back to priceRub/config.js."""
+    data = json.loads(text)
+    if data.get("success") is not True or data.get("currency") != "RUB" or not isinstance(data.get("tariffs"), list):
+        raise ValueError("payment catalog is not a successful RUB tariff response")
+    result = []
+    for index, tariff in enumerate(data["tariffs"]):
+        grade = tariff.get("gradeNum")
+        if (type(grade) is not int or not 1 <= grade <= 11
+                or tariff.get("currency") != "RUB" or not isinstance(tariff.get("name"), str)
+                or not isinstance(tariff.get("yearPrices"), dict)):
+            continue
+        for year, amount in tariff["yearPrices"].items():
+            if not re.fullmatch(r"\d{4}/\d{4}", year) or not _number(amount):
+                continue
+            result.append({"market": "RU", "currency": "RUB", "grade": grade,
+                           "name": tariff["name"], "academic_year": year, "amount": amount,
+                           "status": "observation_only", "quote_eligible": False,
+                           "source": source_ref(source, f'$.tariffs[{index}].yearPrices["{year}"]'),
+                           "verification_gaps": ["cross_source_match", "contract_scope"],
+                           "evidence": {"tariff_id": tariff.get("id"), "giaVariant": tariff.get("giaVariant")}})
+    return result
+
+
 def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
 
@@ -184,7 +208,7 @@ def as_observation(card: dict, template: dict) -> dict:
                         card["amount"], card.get("access_until_month")], ensure_ascii=False)
     scope = deepcopy(template["scope"])
     scope.update(market=card["market"], currency=card["currency"], grade=card["grade"],
-                 academic_year=None, tariff=card["name"], attestation="unknown",
+                 academic_year=card.get("academic_year"), tariff=card["name"], attestation="unknown",
                  contract_type=None, provider_name=None, provider_identifier=None)
     scope["duration"] = {key: (False if key == "confirmed" else None) for key in scope["duration"]}
     scope["GIA"] = {key: (False if key == "confirmed" else None) for key in scope["GIA"]}

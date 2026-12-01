@@ -118,6 +118,7 @@ class SQLiteStore:
         return self.rows("SELECT role,content FROM conversation_turns WHERE chat_id=? AND delivery_status='sent' ORDER BY id", (chat_id,))
 
     def full_history(self, chat_id):
+        # Planned handoff acknowledgements and uncertain sends are not receipts.
         return self.rows("SELECT id,role,content,revision,delivery_status,batch_message_ids,created_at FROM conversation_turns WHERE chat_id=? AND delivery_status='sent' ORDER BY id", (chat_id,))
 
     def begin_delivery(self, chat_id, revision, batch, answer, fragments=None):
@@ -138,6 +139,13 @@ class SQLiteStore:
             else:
                 prefix='\n\n'.join(fragments[:k])
                 self.db.execute('UPDATE conversation_turns SET content=?,delivery_status=?,sent_chunks=? WHERE id=?', (prefix,status,k,turn_id))
+                if k > 0:
+                    # Keep the uncertain delivery record (and its batch hold)
+                    # for reconciliation, but expose the confirmed prefix as
+                    # delivered history. Never include the unsent suffix.
+                    ids=json.dumps([m['message_id'] for m in batch])
+                    self.db.execute('INSERT INTO conversation_turns(chat_id,role,content,revision,delivery_status,batch_message_ids,created_at) VALUES (?,?,?,?,?,?,?)', (chat_id,'user','\n'.join(m['raw_text'] for m in batch),revision,'sent',ids,now()))
+                    self.db.execute('INSERT INTO conversation_turns(chat_id,role,content,revision,delivery_status,batch_message_ids,created_at,sent_chunks,fragments_json) VALUES (?,?,?,?,?,?,?,?,?)', (chat_id,'assistant',prefix,revision,'sent',ids,now(),k,json.dumps(fragments[:k],ensure_ascii=False)))
 
     def update_context(self, chat_id, source_message_id=None, children_updates=None, service_requests_updates=None, **facts):
         state = self.state(chat_id)

@@ -5,6 +5,10 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
+from app.agent.handoff_privacy import (
+    redact_sensitive_text as _redact_handoff_text,
+    sanitize_unconfirmed_handoff_reply as _unconfirmed_handoff_reply,
+)
 from app.agent.tools import TURN_TOOLS, TURN_SUBMISSION_TOOL, HandoffNotSentError, validate_handoff
 from app.config import Config
 from app.commercial.catalog import (
@@ -13,6 +17,7 @@ from app.commercial.catalog import (
     load_catalog,
     lookup_commercial_context,
     select_offers,
+    select_public_prices,
     validate_claims,
     validate_structured_claims,
 )
@@ -39,23 +44,6 @@ _HANDOFF_CARD_STATUSES = frozenset({'pending', 'notified', 'saved_fallback', 'fa
 _HANDOFF_FILE_STATUSES = frozenset({'pending', 'sent', 'saved_fallback', 'failed', 'uncertain', 'not_configured'})
 
 
-def _redact_handoff_text(value):
-    """Keep manager material useful while removing secrets and direct contacts."""
-    text = str(value or '')
-    text = re.sub(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b', '[скрыто]', text)
-    text = re.sub(r'(?<![\w/])(?:\+?7|8)[\s(-]*\d{3}[)\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?![\d/-])', '[скрыто]', text)
-    text = re.sub(r'(?<![\d=-])(?:\d[ -]?){13,19}(?!\d)', '[скрыто]', text)
-    text = re.sub(
-        r'(?i)(\b(?:парол\w*|password|секрет\w*|код\w*(?:\s+(?:из|для))?|otp|cvv|cvc)\s*[:№#-]?\s*)[^\s,;.!?]+',
-        r'\1[скрыто]', text,
-    )
-    text = re.sub(
-        r'(?i)(\b(?:паспорт\w*|удостоверени\w*|скан\w*|фото\s+документ\w*)\s*[:№#-]?\s*)[^\n.!?]*',
-        r'\1[скрыто]', text,
-    )
-    return '\n'.join(re.sub(r'[ \t]+', ' ', line).strip() for line in text.splitlines()).strip()
-
-
 def _handoff_message_ids(batch):
     return [m.get('message_id') for m in batch if m.get('message_id') is not None]
 
@@ -65,17 +53,6 @@ def _handoff_key(chat_id, batch):
     message_ids = _handoff_message_ids(batch)
     material = json.dumps({'chat_id': chat_id, 'message_ids': message_ids}, ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(material.encode()).hexdigest()
-
-
-def _unconfirmed_handoff_reply(text):
-    """Prevent a model draft from claiming a transfer that was declined or unconfirmed."""
-    if not re.search(r'передал|передала|передано|уведомил|уведомила|отправил|отправила|уже связ\w*\s+с\s+менеджер', text or '', re.I):
-        return text
-    return re.sub(
-        r'(?i)(?:я\s+)?(?:уже\s+)?(?:передал\w*|уведомил\w*|отправил\w*|связал\w*\s+с\s+менеджер\w*)[^.!?]*[.!?]?',
-        'Продолжу помогать здесь, без передачи запроса специалисту. ',
-        text,
-    ).strip()
 
 CATALOG_PUBLIC_FIELDS = (
     'name', 'tariff_family', 'grades', 'grade', 'service_type', 'gia_variant',
@@ -286,22 +263,29 @@ def _commercial_scope(text, context):
             if not target_children:
                 target_children=[first_c]
 
-    raw_market=context.get('country') or qualification.get('market')
-    if not raw_market:
-        if re.search(r'\b(в\s+россии|из\s+россии|по\s+россии|в\s+рф|россия|рф|в\s+москве|москва)\b', text or '', re.I):
-            raw_market='RU'
-        elif re.search(r'\b(за\s+рубежом|за\s+границей|в\s+германии|в\s+турции|в\s+оаэ|в\s+казахстане|в\s+грузии)\b', text or '', re.I):
-            raw_market='INTL'
+    # Explicit country/market in the current message overrides stored context (Audit P1)
+    explicit_market = None
+    if re.search(r'\b(в\s+россии|из\s+россии|по\s+россии|в\s+рф|россия|рф|в\s+москве|москва)\b', text or '', re.I):
+        explicit_market = 'RU'
+    elif re.search(r'\b(за\s+рубежом|за\s+границей|в\s+германии|из\s+германии|германи\w*|в\s+турции|турци\w*|в\s+оаэ|оаэ|дуба\w*|в\s+казахстане|казахстан\w*|в\s+грузии|грузи\w*|в\s+армении|армени\w*|в\s+сербии|серби\w*|на\s+кипре|кипр\w*|в\s+испании|испани\w*|в\s+сша|в\s+израиле|в\s+таиланде)\b', text or '', re.I):
+        explicit_market = 'INTL'
+    raw_market = explicit_market or context.get('country') or qualification.get('market')
 
-    raw_year=context.get('academic_year') or qualification.get('academic_year')
-    if not raw_year:
-        ym=re.search(r'\b(20\d{2}\s*[/\-]\s*(?:20\d{2}|\d{2}))\b', text or '')
-        if ym:
-            raw_year=ym.group(1)
-        else:
-            _, rel_year = _extract_relative_deadline(text)
-            if rel_year:
-                raw_year = rel_year
+    # Explicit academic year in the current message overrides child's academic_year,
+    # which in turn overrides the chat's stored academic_year (Audit P1).
+    explicit_year = None
+    ym = re.search(r'\b(20\d{2}\s*[/\-]\s*(?:20\d{2}|\d{2}))\b', text or '')
+    if ym:
+        explicit_year = ym.group(1)
+    else:
+        _, rel_year = _extract_relative_deadline(text)
+        if rel_year:
+            explicit_year = rel_year
+
+    child_year = (child_ref or {}).get('academic_year') if child_ref is not None and not all_children_flag else None
+    raw_year = explicit_year or child_year or context.get('academic_year') or qualification.get('academic_year')
+    if not raw_year and target_children:
+        raw_year = next((c.get('academic_year') for c in target_children if c.get('academic_year')), None)
 
     norm_market = _normalize_market(raw_market)
     norm_year = _normalize_academic_year(raw_year)
@@ -312,7 +296,24 @@ def _commercial_scope(text, context):
         'currency':qualification.get('currency'),
         'contract_type':qualification.get('contract_type'),
     }
+    child_requests = []
+    for tc in target_children:
+        tc_grade = tc.get('target_grade') or tc.get('current_grade')
+        if tc_grade is None:
+            continue
+        tc_year = _normalize_academic_year(explicit_year or tc.get('academic_year') or raw_year)
+        child_requests.append({
+            'child_label': tc.get('label'),
+            'grade': tc_grade,
+            'market': norm_market,
+            'academic_year': tc_year,
+            'currency': qualification.get('currency'),
+            'contract_type': qualification.get('contract_type'),
+        })
     missing=[key for key in ('grade','market','academic_year') if request.get(key) is None]
+    if all_children_flag and child_requests and any(cr.get('academic_year') is None for cr in child_requests):
+        if 'academic_year' not in missing:
+            missing.append('academic_year')
     grades_list = [c.get('target_grade') or c.get('current_grade') for c in target_children if (c.get('target_grade') or c.get('current_grade')) is not None]
     if grade is not None and grade not in grades_list:
         grades_list.append(grade)
@@ -323,6 +324,7 @@ def _commercial_scope(text, context):
         'all_children':all_children_flag,
         'grades':grades_list,
         'target_children':target_children,
+        'child_requests':child_requests,
     }
 
 def _needs_retrieval(text, history):
@@ -439,13 +441,17 @@ class AgentResult:
     handoff_proposal: dict = field(default_factory=dict)
 
 class AgentRuntime:
-    def __init__(self, store, llm, retriever, config=None, notifier=None, catalog_path=None, file_sender=None):
+    def __init__(self, store, llm, retriever, config=None, notifier=None, catalog_path=None, file_sender=None, *, allow_synthetic_fixture=None):
         self.store,self.llm,self.retriever=store,llm,retriever
         self.uses_rag_v2=hasattr(retriever, 'search')
         self.config=config or Config(); self.notifier=notifier
         self.file_sender=file_sender
         self.prompt=(ROOT/'prompts/system.md').read_text(encoding='utf-8')
         self._catalog_path=Path(catalog_path or DEFAULT_CATALOG)
+        self._allow_synthetic_fixture=(
+            allow_synthetic_fixture if allow_synthetic_fixture is not None
+            else (self._catalog_path.resolve() != DEFAULT_CATALOG.resolve())
+        )
         self._catalog_mtime=None
         self.commercial_catalog=None
         self._reload_commercial_catalog(initial=True)
@@ -465,7 +471,7 @@ class AgentRuntime:
         if not initial and mtime == self._catalog_mtime and self.commercial_catalog is not None:
             return self.commercial_catalog
         try:
-            self.commercial_catalog=load_catalog(self._catalog_path)
+            self.commercial_catalog=load_catalog(self._catalog_path, allow_synthetic_fixture=self._allow_synthetic_fixture)
             self._catalog_mtime=mtime
         except CatalogError as exc:
             logger.error('commercial catalog reload rejected error=%s', type(exc).__name__)
@@ -506,9 +512,10 @@ class AgentRuntime:
         state['service_requests']=[{key:r.get(key) for key in ('child_id','service_type','status','academic_year','details')} for r in context.get('service_requests',[])]
         # Prelookup only when the customer asks about price/discount/payment and
         # enough exact scope is already available. Missing fields stay explicit.
-        commercial_preview={'status':'not_needed','offers':[],'promotions':[],'expired_promotions':[],'payment_plans':[],'matcapital_policies':[],'public_statements':[],'missing_scope':[]}
+        commercial_preview={'status':'not_needed','offers':[],'public_prices':[],'promotions':[],'expired_promotions':[],'payment_plans':[],'matcapital_policies':[],'public_statements':[],'missing_scope':[]}
         selected_commercial=[]
         selected_promotions=[]
+        selected_expired_promotions=[]
         selected_payment_plans=[]
         if self.commercial_catalog is not None and _needs_commercial(text, context, history):
             scope=_commercial_scope(text,context)
@@ -517,51 +524,74 @@ class AgentRuntime:
             now_utc=__import__('datetime').datetime.now(__import__('datetime').timezone.utc)
             if not scope['missing']:
                 try:
-                    grades_to_query=scope.get('grades') or ([scope['request']['grade']] if scope['request'].get('grade') is not None else [])
+                    child_reqs=scope.get('child_requests') or []
+                    if not child_reqs and scope['request'].get('grade') is not None:
+                        child_reqs=[dict(scope['request'])]
                     all_offers=[]
+                    all_public_prices=[]
                     seen_oids=set()
+                    seen_pids=set()
                     by_grade={}
                     last_ctx={}
-                    for g_val in grades_to_query:
-                        req_g=dict(scope['request'], grade=g_val)
+                    for req_g in child_reqs:
+                        g_val=req_g['grade']
                         ctx_g=lookup_commercial_context(self.commercial_catalog,req_g,now=now_utc,limit=12)
                         last_ctx=ctx_g
-                        by_grade[g_val]=ctx_g['offers']
+                        combined_g=list(ctx_g['offers'])+list(ctx_g.get('public_prices') or [])
+                        by_grade[g_val]=combined_g
                         for off in ctx_g['offers']:
                             if off['id'] not in seen_oids:
                                 seen_oids.add(off['id'])
                                 all_offers.append(off)
+                        for pp in ctx_g.get('public_prices') or []:
+                            if pp['id'] not in seen_pids:
+                                seen_pids.add(pp['id'])
+                                all_public_prices.append(pp)
                     selected_promotions=list(last_ctx.get('promotions') or [])
+                    selected_expired_promotions=list(last_ctx.get('expired_promotions') or [])
                     selected_payment_plans=list(last_ctx.get('payment_plans') or [])
+                    status_val=('verified_matches' if all_offers
+                                else 'verified_public_prices' if all_public_prices
+                                else 'no_verified_match')
                     commercial_preview={
-                        'status':'verified_matches' if all_offers else 'no_verified_match',
+                        'status':status_val,
                         'offers':all_offers,
+                        'public_prices':all_public_prices,
                         'by_grade':by_grade if len(by_grade)>1 else {},
                         'promotions':selected_promotions,
-                        'expired_promotions':last_ctx.get('expired_promotions') or [],
+                        'expired_promotions':selected_expired_promotions,
                         'payment_plans':selected_payment_plans,
                         'matcapital_policies':last_ctx.get('matcapital_policies') or [],
                         'public_statements':last_ctx.get('public_statements') or [],
                         'missing_scope':[],
                         'target_child':scope.get('child_label'),
                     }
-                    selected_commercial=list(all_offers)
+                    selected_commercial=list(all_offers)+list(all_public_prices)
                     # When 2+ children/grades are queried together ('А на двоих?'),
-                    # allow quoting the sum of any two compatible same-currency offers.
+                    # allow quoting the sum of any two compatible offers (same market,
+                    # currency, academic_year, and compatible duration/period).
                     if len(by_grade) >= 2:
                         grade_lists=list(by_grade.values())
                         for o1 in grade_lists[0]:
                             for o2 in grade_lists[1]:
-                                if o1.get('currency') and o1.get('currency')==o2.get('currency'):
+                                u1=(o1.get('price') or {}).get('unit_label') or 'год'
+                                u2=(o2.get('price') or {}).get('unit_label') or 'год'
+                                if (o1.get('currency') and o1.get('currency')==o2.get('currency')
+                                        and o1.get('market')==o2.get('market')
+                                        and o1.get('academic_year')==o2.get('academic_year')
+                                        and u1==u2):
                                     sum_amt=int(round(float(o1['price']['amount'])))+int(round(float(o2['price']['amount'])))
                                     selected_commercial.append({
                                         'id':f"SUM_{o1['id']}_{o2['id']}",
                                         'name':f"{o1['name']} + {o2['name']}",
+                                        'market':o1.get('market'),
+                                        'academic_year':o1.get('academic_year'),
+                                        'grades':[o1.get('grade'), o2.get('grade')],
                                         'currency':o1['currency'],
-                                        'price':{'amount':sum_amt,'currency':o1['currency'],'unit_label':'год'},
+                                        'price':{'amount':sum_amt,'currency':o1['currency'],'unit_label':u1},
                                     })
                 except (CatalogError,TypeError,ValueError):
-                    commercial_preview={'status':'catalog_error','offers':[],'missing_scope':[]}
+                    commercial_preview={'status':'catalog_error','offers':[],'public_prices':[],'missing_scope':[]}
             else:
                 commercial_preview['status']='missing_scope'
         payload={'customer_state':state,'retrieval_status':retrieval_status,'retrieved_school_knowledge':[
@@ -580,22 +610,27 @@ class AgentRuntime:
             reply=safe_reply(_unconfirmed_handoff_reply(content))
             if self.uses_rag_v2 and not validate_claims(
                     reply, selected_commercial, structured_claims=structured_claims,
-                    promotions=selected_promotions, payment_plans=selected_payment_plans):
+                    promotions=selected_promotions, expired_promotions=selected_expired_promotions,
+                    payment_plans=selected_payment_plans):
                 logger.warning('commercial claim validation failed; repairing reply selected_count=%d', len(selected_commercial))
                 # TZ §7.3 & §19: preserve verified non-price guidance and render
                 # verified catalog figures instead of replacing the whole
                 # consultation with a generic template.
                 clean_sentences=[
                     s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', reply)
-                    if s.strip() and validate_claims(s, selected_commercial, promotions=selected_promotions, payment_plans=selected_payment_plans)
+                    if s.strip() and validate_claims(
+                        s, selected_commercial, promotions=selected_promotions,
+                        expired_promotions=selected_expired_promotions, payment_plans=selected_payment_plans
+                    )
                 ]
                 real_offers=[o for o in selected_commercial if not str(o.get('id','')).startswith('SUM_')]
                 if real_offers:
                     rendered='; '.join(
-                        f"«{o.get('name')}» ({o.get('grade')} класс) — {('от ' if o['price'].get('qualifier')=='from' else '')}{int(o['price']['amount']):,} {o.get('currency')} за {o['price'].get('unit_label') or 'год'}".replace(',', ' ')
+                        f"«{o.get('name')}» ({o.get('grade')} класс, {o.get('academic_year')}) — {('от ' if o['price'].get('qualifier')=='from' else '')}{int(o['price']['amount']):,} {o.get('currency')} за {o['price'].get('unit_label') or 'год'}"
+                        + (" (только с московской регистрацией)" if "zaochn" in str(o.get("name","")).casefold() or "заочн" in str(o.get("name","")).casefold() else "")
                         for o in real_offers if isinstance(o.get('price',{}).get('amount'),(int,float))
-                    )
-                    prefix=f"По публичному прайсу на сайте стоимость составляет: {rendered}."
+                    ).replace(',', ' ')
+                    prefix=f"По публично опубликованному прайсу на сайте школы стоимость составляет: {rendered} (окончательные условия договора подтверждаются с менеджером)."
                     body=' '.join(clean_sentences).strip()
                     return f"{prefix}\n\n{body}".strip() if body else prefix
                 if clean_sentences:
@@ -722,14 +757,18 @@ class AgentRuntime:
                             value={'results':[_project_chunk(r) for r in rows]}
                     elif name=='search_commercial_offers':
                         if self.commercial_catalog is None:
-                            value={'offers':[],'status':'catalog_unavailable','message':'No commercial facts may be quoted.'}
+                            value={'offers':[],'public_prices':[],'status':'catalog_unavailable','message':'No commercial facts may be quoted.'}
                         else:
                             try:
-                                offers=select_offers(self.commercial_catalog,args,now=__import__('datetime').datetime.now(__import__('datetime').timezone.utc))
+                                now_call=__import__('datetime').datetime.now(__import__('datetime').timezone.utc)
+                                offers=select_offers(self.commercial_catalog,args,now=now_call)
+                                public_prices=select_public_prices(self.commercial_catalog,args,now=now_call)
                                 selected_commercial.extend(offers)
-                                value={'offers':offers,'status':'verified_matches' if offers else 'no_verified_match'}
+                                selected_commercial.extend(public_prices)
+                                status_call='verified_matches' if offers else ('verified_public_prices' if public_prices else 'no_verified_match')
+                                value={'offers':offers,'public_prices':public_prices,'status':status_call}
                             except (CatalogError,TypeError,ValueError):
-                                value={'offers':[],'status':'no_verified_match'}
+                                value={'offers':[],'public_prices':[],'status':'no_verified_match'}
                     elif name=='search_school_knowledge':
                         value=project_school_knowledge(self.retriever.search_school_knowledge(**args))
                     elif name in ('load_sales_skill','search_consultation_guidance'):
@@ -849,7 +888,7 @@ class AgentRuntime:
                 lines.append(f"- {_redact_handoff_text(m.get('raw_text'))}")
                 lines.append('')
         if confirmed_ack:
-            lines.append(f'**Консультант (финальное подтверждение):** {_redact_handoff_text(confirmed_ack)}')
+            lines.append(f'**Планируемое подтверждение клиенту (отправляется после уведомления менеджера):** {_redact_handoff_text(confirmed_ack)}')
         out_dir=getattr(self, '_transcript_dir', Path('./data')/'handoff_transcripts')
         out_dir.mkdir(parents=True,exist_ok=True)
         path=out_dir/f'{chat_id}_{key[:12]}.md'

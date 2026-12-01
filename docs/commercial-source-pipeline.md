@@ -1,103 +1,88 @@
-# Commercial Source Pipeline
+# Commercial source pipeline
 
-This pipeline audits public pages and prepares a review candidate. It does not
-log in, execute page JavaScript, submit forms, open checkout, buy anything, or
-publish prices automatically. A public amount is evidence only until a human
-review confirms the complete offer scope.
+The GET-only pipeline captures public pages without executing JavaScript, logging
+in, submitting forms, or purchasing anything. `PW_HSS_MAIN` is the Russian
+homepage; `PW_HSS_PAY_CATALOG` is `https://pay.hss.center/catalog.php`. The latter
+is JSON with explicit RUB `yearPrices`. `config.js` is never fetched or stored.
 
-## Refresh
+`public_prices` is an intermediate confidence level: an exact public display
+price cross-verified against both sources, with a mandatory contract caveat.
+It does not establish the complete service contract, discounts, payment schedule,
+or a customer's final payable amount. Full contractual `offers` remain separate.
 
-Run from the repository root in PowerShell:
+## Refresh and review
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 scripts/sync_commercial_catalog.py
 ```
 
-The refresh writes exact HTML captures under `reports/commercial/captures/`
-(content-addressed by SHA-256), `raw_captures_manifest.json`, parsed cards,
-structured terms evidence, `catalog_diff.json`, `candidate_catalog.json`, and
-`source_audit.md`. A failed URL is recorded with all retry errors and causes a
-nonzero exit code. A candidate may still be inspected, but it must not be
-published until the failed or incomplete evidence is resolved.
+Routine refresh renews existing approved IDs only when market, currency, grade,
+academic year, tariff, amount, condition key, caveats and duration still match.
+It updates `verified_at`, `revalidate_after` (seven days), and capture/hash
+provenance. Both source references, including the payment catalog's hash and JSON
+locator, remain in each public record. Missing, changed, conflicting or newly
+discovered records become `needs_review`, `quote_eligible=false`. Matching full
+offers from the approved public route can renew their price evidence; public
+observations cannot create complete contractual offers.
 
-The Russian storefront's Next Flight `byClass`, `flatPrice`, and `giaPrice`
-objects are parsed as observations. International cards preserve the tab,
-panel, card, name, description, service, price, and source locators. A dollar
-symbol is not treated as an ISO currency. Missing academic year, duration,
-complete services, contract/provider, eligibility, or payment schedule remains
-unknown. Promotion and payment claims retain their source quote and observed
-dates; an expired promotion is never treated as current. No amount is
-`quote_eligible` in this refresh.
+Initial approval of known cross-verified public prices is an explicit operation:
 
-## Review and diff
+```powershell
+.\.venv\Scripts\python.exe -X utf8 scripts/sync_commercial_catalog.py --approve-public-prices
+```
 
-Inspect the candidate and evidence before publication. A dry run validates the
-full catalog and prints a semantic collection diff without changing the
-working catalog:
+This enables `public_price_publication_enabled`, approves the two source IDs,
+and sets `freshness_max_age_hours=168` in the candidate. Unknown tariff names,
+single-source prices, unknown years and conflicts remain non-quotable even in
+this mode. `Летний`, `Тест-драйв`, and `Юридическая консультация` stay observations.
+The homepage's graduate `Базовый` variant is explicitly compared with `Базовый
+без ГИА`; `Персональный с ГИА` is never silently equated with `Персональный`.
+
+Artifacts in `reports/commercial/`: exact content-addressed HTML/JSON captures,
+source manifest, parsed cards, terms evidence, candidate, semantic diff, and a
+51-combination audit table covering both academic years. The same audit is
+written to `reports/commercial_source_audit.md`. Observation records retain
+explicit payment-catalog years; missing homepage years remain unknown.
+
+Failed sources retain bounded retry diagnostics and return a nonzero exit code.
+The fetcher tries each URL up to three times, then one serial retry pass for
+failed URLs. It rejects responses over 25 MB. Failed required price sources
+cannot renew public records. Inspect all errors before publication.
+
+## Atomic publication
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 scripts/update_commercial_catalog.py `
   --candidate reports/commercial/candidate_catalog.json --dry-run
-```
 
-The operator must verify the school-approved source, year, currency, tariff
-composition, service scope, contract, eligibility, promotions, payment plan,
-validity and revalidation policy. Re-fetching a page does not renew an
-existing offer's `verified_at` value.
-
-## Atomic publication
-
-After review, compute and pin the exact candidate bytes. The installer validates
-both candidate and current catalog, rejects synthetic fixtures, takes an exact
-prior snapshot, writes a publication journal, and replaces the catalog with an
-on-volume atomic rename. A publication lock prevents concurrent installers.
-
-```powershell
 $candidate = 'reports/commercial/candidate_catalog.json'
 $hash = (Get-FileHash $candidate -Algorithm SHA256).Hash.ToLowerInvariant()
 .\.venv\Scripts\python.exe -X utf8 scripts/update_commercial_catalog.py `
   --candidate $candidate --expected-sha256 $hash `
-  --note 'Reviewed source owner, year, scope, eligibility and validity'
+  --history-dir reports/commercial/publication_history `
+  --note 'Reviewed cross-source RU public prices; contractual conditions remain manager-confirmed'
 ```
 
-Backups and append-only records are kept in
-`knowledge/commercial/commercial_catalog_history/` when publishing the default
-catalog. Do not hand-edit `catalog.json`; a failed validation or replacement
-leaves it unchanged. The runtime remains fail-closed when publication is
-disabled or an offer is stale/incomplete.
+The installer validates both catalogs, rejects synthetic fixtures, preserves
+exact prior bytes and append-only journals, locks publication and atomically
+replaces the target. `--history-dir` is optional; without it history goes to
+`knowledge/commercial/commercial_catalog_history/`. Existing histories are never
+removed. A prepared-only journal after a crash must be reconciled with the
+actual catalog hash before retrying.
 
-## Windows Task Scheduler
+## Daily operation and tests
 
-Create a task that runs once daily under the service account that owns the
-working directory. Use `powershell.exe` as the program and pass an argument
-similar to:
+A Windows Task Scheduler daily trigger can run the ordinary sync command with
+the repository as working directory. Prevent overlapping runs and cap execution
+at 30 minutes. Scheduling is documented, not installed. Routine scheduling must
+omit `--approve-public-prices`; installation remains a separate explicit step.
+Do not put secrets, sessions or client data in task arguments or logs.
 
 ```powershell
--NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `
-  "Set-Location 'D:\path\to\telegram-agent-club'; `
-   & '.\.venv\Scripts\python.exe' '-X' 'utf8' 'scripts\sync_commercial_catalog.py' `
-   *> 'reports\commercial\scheduler-last.log'"
+.\.venv\Scripts\python.exe -m pip install jsonschema
+.\.venv\Scripts\python.exe -X utf8 -m pytest -q tests/test_commercial_source_pipeline.py
 ```
 
-Use a daily trigger, stop the task after 30 minutes, and do not enable
-overlapping runs. The scheduled task only refreshes evidence and candidate
-files. Keep publication as a separate reviewed operator action; there is no
-automatic install step in the schedule. Restrict the task account's network
-access to the public URLs and its write access to the repository reports
-directory where possible. Never put API keys, Telegram sessions, customer
-data, or checkout credentials in the task arguments or logs.
-
-## Example evidence
-
-The December 1, 2026 15:03 UTC refresh fetched all seven public pages successfully:
-85 international cards, 255 Russian price observations, and 63 term records.
-The international page produced
-cards such as grade 2 `Классный` at `$920.00` and grade 8 `Классный` at
-`$1,200.00`; the symbol remains currency-unknown and the records remain
-non-quotable. The Russian homepage exposed grade price maps in Next Flight,
-including `Базовый` grade 8 at `24,000 RUB` and `Классный` grade 8 at
-`85,000 RUB`; the academic year, complete contractual scope and eligibility
-remain unresolved. An earlier run had TLS EOF errors; bounded retries resolved
-them on the completed capture. See the latest manifest for actual per-URL
-hashes, response sizes, retry diagnostics and capture paths. The working
-catalog and synthetic fixture were not changed or published.
+The strict fixture check uses JSON Schema Draft 2020-12. The isolated synthetic
+fixture uses the requested December 1 timestamps, seven-day revalidation and
+December 31 expiry. It cannot be published by the installer.

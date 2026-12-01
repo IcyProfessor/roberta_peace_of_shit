@@ -13,22 +13,17 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 from pathlib import Path
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.storage.sqlite_store import SQLiteStore  # noqa: E402
-
-_SENSITIVE_RE = re.compile(
-    r"(?:sk-[A-Za-z0-9_-]{16,}|Bearer\s+\S+|(?<!\d)(?:\d[ -]?){16}(?!\d)|(?:парол\w*|код\s+из\s+смс|cvv|cvc)\s*[:=]?\s*\S+)",
-    re.I,
-)
+from app.agent.handoff_privacy import redact_sensitive_text  # noqa: E402
 
 
 def redact_sensitive(text: str) -> str:
-    return _SENSITIVE_RE.sub("[REDACTED]", text or "")
+    return redact_sensitive_text(text)
 
 
 def export_chat_markdown(store: SQLiteStore, chat_id: int) -> str:
@@ -91,7 +86,8 @@ def export_chat_markdown(store: SQLiteStore, chat_id: int) -> str:
             lines.append(f"- [{m.get('created_at')}] msg_id={m.get('message_id')}: {redact_sensitive(m.get('raw_text') or '')}")
         lines.append("")
 
-    return "\n".join(lines).strip() + "\n"
+    # Also cover customer-provided state fields in the header/recommendations.
+    return redact_sensitive_text("\n".join(lines).strip()) + "\n"
 
 
 def main():

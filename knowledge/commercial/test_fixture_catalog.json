@@ -15,7 +15,7 @@
     "approved_price_source_ids": [
       "SYNTHETIC_APPROVED_FIXTURE"
     ],
-    "freshness_max_age_hours": 24,
+    "freshness_max_age_hours": 168,
     "proposed_freshness_max_age_hours": 24,
     "freshness_setting_status": "owner_setting_required_before_automatic_publication",
     "check_time_basis": "absolute_timestamps_with_utc_offset",
@@ -34,7 +34,8 @@
       ],
       "suggested_max_offers_per_reply": 2,
       "comparative_requests_may_need_more": true
-    }
+    },
+    "public_price_publication_enabled": false
   },
   "rules": {
     "sku_identity_fields": [
@@ -1975,7 +1976,6 @@
   "offers": [
     {
       "id": "OFF_SYNTH_RU_G8_KLASSNY",
-      "record_type": "offer",
       "status": "active",
       "quote_eligible": true,
       "sku_key": "SYNTH-RU-8-Классный-2026/2027",
@@ -1989,11 +1989,15 @@
           "label": "учебный год (9 месяцев)",
           "unit": "month",
           "quantity": 9,
+          "access_start": "2026-09-01",
+          "access_end": "2027-05-31",
           "confirmed": true
         },
         "attestation": "included",
         "GIA": {
-          "status": "not_applicable",
+          "included": false,
+          "exam": "not_applicable",
+          "coverage": "Тестовое покрытие",
           "confirmed": true
         },
         "services": {
@@ -2013,11 +2017,11 @@
         "kind": "base",
         "qualifier": "exact",
         "amount": 135000,
-        "currency": "RUB",
         "unit_label": "год",
-        "billing_period": "academic_year",
-        "tax_note": "НДС не облагается (тестовая запись)",
-        "mandatory_extra_costs": []
+        "mandatory_extra_costs": [],
+        "total_scope_confirmed": true,
+        "anomaly_review": "not_needed",
+        "anomaly_evidence": null
       },
       "eligibility": {
         "customer_segment": "new",
@@ -2034,35 +2038,41 @@
         "conditions_key": "synthetic_standard",
         "confirmed": true
       },
-      "promotion_ids": [],
+      "promotion_id": null,
       "payment_plan_ids": [],
       "matcapital_policy_ids": [],
+      "conflict": {
+        "detected": false,
+        "resolution": "none",
+        "observation_ids": [],
+        "all_compared_fields_confirmed": true,
+        "note": null
+      },
       "source": {
         "source_id": "SYNTHETIC_APPROVED_FIXTURE",
         "url": "https://hss.center/synthetic-fixture",
         "locator": "synthetic:OFF_SYNTH_RU_G8_KLASSNY",
-        "captured_at": "2026-11-29T18:52:38Z",
+        "captured_at": "2026-12-01T15:00:00Z",
         "content_hash": "813ab2711d8d8b5630421d5efcb133105f585385acd60948007ac0c3134634eb"
       },
       "validity": {
-        "effective_at": "2026-11-29T18:52:38Z",
-        "expires_at": "2026-12-06T18:52:38Z",
-        "verified_at": "2026-11-29T18:52:38Z",
-        "revalidate_after": "2026-11-30T18:52:38Z",
-        "freshness_status": "fresh"
+        "effective_at": "2026-12-01T15:00:00Z",
+        "expires_at": "2026-12-31T15:00:00Z",
+        "verified_at": "2026-12-01T15:00:00Z",
+        "revalidate_after": "2026-12-08T15:00:00Z",
+        "source_timezone": "Europe/Moscow",
+        "source_validity_text": "Synthetic test fixture"
       },
       "verification": {
         "status": "verified",
+        "method": "manual_source_check",
         "verified_by": "automated_test_fixture",
         "conditions_confirmed": true,
-        "conflict_resolution": "none",
-        "open_questions": [],
-        "notes": "Synthetic test fixture only."
+        "open_questions": []
       }
     },
     {
       "id": "OFF_SYNTH_RU_G8_BAZOVY",
-      "record_type": "offer",
       "status": "active",
       "quote_eligible": true,
       "sku_key": "SYNTH-RU-8-Базовый-2026/2027",
@@ -2076,11 +2086,15 @@
           "label": "учебный год (9 месяцев)",
           "unit": "month",
           "quantity": 9,
+          "access_start": "2026-09-01",
+          "access_end": "2027-05-31",
           "confirmed": true
         },
         "attestation": "included",
         "GIA": {
-          "status": "not_applicable",
+          "included": false,
+          "exam": "not_applicable",
+          "coverage": "Тестовое покрытие",
           "confirmed": true
         },
         "services": {
@@ -2100,11 +2114,11 @@
         "kind": "base",
         "qualifier": "exact",
         "amount": 55000,
-        "currency": "RUB",
         "unit_label": "год",
-        "billing_period": "academic_year",
-        "tax_note": "НДС не облагается (тестовая запись)",
-        "mandatory_extra_costs": []
+        "mandatory_extra_costs": [],
+        "total_scope_confirmed": true,
+        "anomaly_review": "not_needed",
+        "anomaly_evidence": null
       },
       "eligibility": {
         "customer_segment": "new",
@@ -2121,35 +2135,41 @@
         "conditions_key": "synthetic_standard",
         "confirmed": true
       },
-      "promotion_ids": [],
+      "promotion_id": null,
       "payment_plan_ids": [],
       "matcapital_policy_ids": [],
+      "conflict": {
+        "detected": false,
+        "resolution": "none",
+        "observation_ids": [],
+        "all_compared_fields_confirmed": true,
+        "note": null
+      },
       "source": {
         "source_id": "SYNTHETIC_APPROVED_FIXTURE",
         "url": "https://hss.center/synthetic-fixture",
         "locator": "synthetic:OFF_SYNTH_RU_G8_BAZOVY",
-        "captured_at": "2026-11-29T18:52:38Z",
+        "captured_at": "2026-12-01T15:00:00Z",
         "content_hash": "12e44050321f5f68eed7d498acab6ddb183bf3fff5110be842ebcf00eb2ccc19"
       },
       "validity": {
-        "effective_at": "2026-11-29T18:52:38Z",
-        "expires_at": "2026-12-06T18:52:38Z",
-        "verified_at": "2026-11-29T18:52:38Z",
-        "revalidate_after": "2026-11-30T18:52:38Z",
-        "freshness_status": "fresh"
+        "effective_at": "2026-12-01T15:00:00Z",
+        "expires_at": "2026-12-31T15:00:00Z",
+        "verified_at": "2026-12-01T15:00:00Z",
+        "revalidate_after": "2026-12-08T15:00:00Z",
+        "source_timezone": "Europe/Moscow",
+        "source_validity_text": "Synthetic test fixture"
       },
       "verification": {
         "status": "verified",
+        "method": "manual_source_check",
         "verified_by": "automated_test_fixture",
         "conditions_confirmed": true,
-        "conflict_resolution": "none",
-        "open_questions": [],
-        "notes": "Synthetic test fixture only."
+        "open_questions": []
       }
     },
     {
       "id": "OFF_SYNTH_RU_G8_PERSONAL",
-      "record_type": "offer",
       "status": "active",
       "quote_eligible": true,
       "sku_key": "SYNTH-RU-8-Персональный-2026/2027",
@@ -2163,11 +2183,15 @@
           "label": "учебный год (9 месяцев)",
           "unit": "month",
           "quantity": 9,
+          "access_start": "2026-09-01",
+          "access_end": "2027-05-31",
           "confirmed": true
         },
         "attestation": "included",
         "GIA": {
-          "status": "not_applicable",
+          "included": false,
+          "exam": "not_applicable",
+          "coverage": "Тестовое покрытие",
           "confirmed": true
         },
         "services": {
@@ -2187,11 +2211,11 @@
         "kind": "base",
         "qualifier": "exact",
         "amount": 285000,
-        "currency": "RUB",
         "unit_label": "год",
-        "billing_period": "academic_year",
-        "tax_note": "НДС не облагается (тестовая запись)",
-        "mandatory_extra_costs": []
+        "mandatory_extra_costs": [],
+        "total_scope_confirmed": true,
+        "anomaly_review": "not_needed",
+        "anomaly_evidence": null
       },
       "eligibility": {
         "customer_segment": "new",
@@ -2208,35 +2232,41 @@
         "conditions_key": "synthetic_standard",
         "confirmed": true
       },
-      "promotion_ids": [],
+      "promotion_id": null,
       "payment_plan_ids": [],
       "matcapital_policy_ids": [],
+      "conflict": {
+        "detected": false,
+        "resolution": "none",
+        "observation_ids": [],
+        "all_compared_fields_confirmed": true,
+        "note": null
+      },
       "source": {
         "source_id": "SYNTHETIC_APPROVED_FIXTURE",
         "url": "https://hss.center/synthetic-fixture",
         "locator": "synthetic:OFF_SYNTH_RU_G8_PERSONAL",
-        "captured_at": "2026-11-29T18:52:38Z",
+        "captured_at": "2026-12-01T15:00:00Z",
         "content_hash": "81f114889abbc08c804f955a424ae5225a36e320c9ed89c299156f3239d08334"
       },
       "validity": {
-        "effective_at": "2026-11-29T18:52:38Z",
-        "expires_at": "2026-12-06T18:52:38Z",
-        "verified_at": "2026-11-29T18:52:38Z",
-        "revalidate_after": "2026-11-30T18:52:38Z",
-        "freshness_status": "fresh"
+        "effective_at": "2026-12-01T15:00:00Z",
+        "expires_at": "2026-12-31T15:00:00Z",
+        "verified_at": "2026-12-01T15:00:00Z",
+        "revalidate_after": "2026-12-08T15:00:00Z",
+        "source_timezone": "Europe/Moscow",
+        "source_validity_text": "Synthetic test fixture"
       },
       "verification": {
         "status": "verified",
+        "method": "manual_source_check",
         "verified_by": "automated_test_fixture",
         "conditions_confirmed": true,
-        "conflict_resolution": "none",
-        "open_questions": [],
-        "notes": "Synthetic test fixture only."
+        "open_questions": []
       }
     },
     {
       "id": "OFF_SYNTH_RU_G5_KLASSNY",
-      "record_type": "offer",
       "status": "active",
       "quote_eligible": true,
       "sku_key": "SYNTH-RU-5-Классный-2026/2027",
@@ -2250,11 +2280,15 @@
           "label": "учебный год (9 месяцев)",
           "unit": "month",
           "quantity": 9,
+          "access_start": "2026-09-01",
+          "access_end": "2027-05-31",
           "confirmed": true
         },
         "attestation": "included",
         "GIA": {
-          "status": "not_applicable",
+          "included": false,
+          "exam": "not_applicable",
+          "coverage": "Тестовое покрытие",
           "confirmed": true
         },
         "services": {
@@ -2274,11 +2308,11 @@
         "kind": "base",
         "qualifier": "exact",
         "amount": 125000,
-        "currency": "RUB",
         "unit_label": "год",
-        "billing_period": "academic_year",
-        "tax_note": "НДС не облагается (тестовая запись)",
-        "mandatory_extra_costs": []
+        "mandatory_extra_costs": [],
+        "total_scope_confirmed": true,
+        "anomaly_review": "not_needed",
+        "anomaly_evidence": null
       },
       "eligibility": {
         "customer_segment": "new",
@@ -2295,30 +2329,37 @@
         "conditions_key": "synthetic_standard",
         "confirmed": true
       },
-      "promotion_ids": [],
+      "promotion_id": null,
       "payment_plan_ids": [],
       "matcapital_policy_ids": [],
+      "conflict": {
+        "detected": false,
+        "resolution": "none",
+        "observation_ids": [],
+        "all_compared_fields_confirmed": true,
+        "note": null
+      },
       "source": {
         "source_id": "SYNTHETIC_APPROVED_FIXTURE",
         "url": "https://hss.center/synthetic-fixture",
         "locator": "synthetic:OFF_SYNTH_RU_G5_KLASSNY",
-        "captured_at": "2026-11-29T18:52:38Z",
+        "captured_at": "2026-12-01T15:00:00Z",
         "content_hash": "a4959f9eb4ffa428353e0a9b706f3c8585aa3a5409a6a2d7dab9b2fe92c8c3db"
       },
       "validity": {
-        "effective_at": "2026-11-29T18:52:38Z",
-        "expires_at": "2026-12-06T18:52:38Z",
-        "verified_at": "2026-11-29T18:52:38Z",
-        "revalidate_after": "2026-11-30T18:52:38Z",
-        "freshness_status": "fresh"
+        "effective_at": "2026-12-01T15:00:00Z",
+        "expires_at": "2026-12-31T15:00:00Z",
+        "verified_at": "2026-12-01T15:00:00Z",
+        "revalidate_after": "2026-12-08T15:00:00Z",
+        "source_timezone": "Europe/Moscow",
+        "source_validity_text": "Synthetic test fixture"
       },
       "verification": {
         "status": "verified",
+        "method": "manual_source_check",
         "verified_by": "automated_test_fixture",
         "conditions_confirmed": true,
-        "conflict_resolution": "none",
-        "open_questions": [],
-        "notes": "Synthetic test fixture only."
+        "open_questions": []
       }
     }
   ],
@@ -3197,5 +3238,6 @@
     "Старые цены, Белая пятница, проценты скидок, Split и другие исторические условия не импортировались в активные записи.",
     "Открытые страницы Paygine подтверждают процессинг платежей, но не поставщика рассрочки.",
     "Семь дней бесплатного гостевого доступа — отдельная возможность знакомства, не нулевая годовая цена платного обучения."
-  ]
+  ],
+  "public_prices": []
 }
