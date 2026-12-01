@@ -50,3 +50,6 @@ live-dialogue-eval*.json
 /knowledge/commercial/commercial_catalog_history/
 /reports/commercial/captures/
 /reports/commercial/publication_history/
+# Static RAG knowledge indices (not customer databases)
+!knowledge/edpalm_rag_v1/fts.sqlite3
+!knowledge/edpalm_rag_v1/large__C.sqlite3

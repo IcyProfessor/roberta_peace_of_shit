@@ -491,6 +491,12 @@ _WORD_DISCOUNT_PERCENT_RE = re.compile(
     re.I,
 )
 _TAX_DEDUCTION_CONTEXT = re.compile(r"вычет\w*|ндфл|фнс|налог\w*", re.I)
+# Customer's own budget/expectation words: restating a client-stated budget is
+# not a claim about the school's price and must not fail validation.
+_CUSTOMER_BUDGET_CONTEXT = re.compile(
+    r"\b(?:ваш\w*\s+бюджет\w*|бюджет\w*|(?:мы|вы)\s+рассчитывал\w*|ваш\w*\s+ориентир\w*)\b",
+    re.I,
+)
 _INSTALLMENT_CLAIM_RE = re.compile(
     r"(?:рассроч\w*[^.!?\n]{0,45}?(?:0\s*%|ноль\s+процент\w*|без\s+переплат\w*|беспроцентн\w*|без\s+процент\w*|(?:на\s+)?\d+\s*(?:месяц\w*|мес\.?|платеж\w*|част\w*)))"
     r"|(?:(?:0\s*%|без\s+переплат\w*|беспроцентн\w*|без\s+процент\w*)[^.!?\n]{0,35}?рассроч\w*)"
@@ -713,7 +719,8 @@ def validate_claims(text: str, selected: list[dict[str, Any]], *,
                     structured_claims: list[dict[str, Any]] | None = None,
                     promotions: list[dict[str, Any]] = (),
                     expired_promotions: list[dict[str, Any]] = (),
-                    payment_plans: list[dict[str, Any]] = ()) -> bool:
+                    payment_plans: list[dict[str, Any]] = (),
+                    customer_text: str = "") -> bool:
     """Check monetary, discount-percent, promocode, installment, grade/year and period claims."""
     if structured_claims is not None and not validate_structured_claims(
             structured_claims, selected, promotions=promotions, payment_plans=payment_plans):
@@ -827,12 +834,21 @@ def validate_claims(text: str, selected: list[dict[str, Any]], *,
         money_claims.append((match, amt, None))
         covered.add(num_span)
 
-    if not money_claims:
-        return True
-    if not selected:
-        return False
+    budget_amounts = set()
+    for source in re.split(r'[.!?;\n]', customer_text):
+        if not _CUSTOMER_BUDGET_CONTEXT.search(source):
+            continue
+        for m in re.finditer(r'(?<!\d)(?:(\d+)\s*тысяч\w*|тысяч\w*\s+(?:на\s+)?(\d+))\b', source, re.I):
+            budget_amounts.add(int(m[1] or m[2]) * 1000)
+        budget_amounts.update(_claim_amount(m) for m in _MONEY.finditer(source))
     for match, amount, currency in money_claims:
         if amount is None:
+            continue
+        sentence = _sentence_segment(text, match.start(), match.end())
+        if (amount in budget_amounts and currency in (None, 'RUB')
+                and _CUSTOMER_BUDGET_CONTEXT.search(sentence)
+                and not re.search(r'цен[ауы]|стоимост|стоит|обойд|скидк|тариф|оплат|составит', sentence, re.I)
+                and len(list(_MONEY.finditer(sentence))) + len(list(_SCALED_MONEY.finditer(sentence))) <= 1):
             continue
         if _NON_ANNUAL_PERIOD_HINT.search(text[max(0, match.start() - 25):match.end() + 25]):
             return False

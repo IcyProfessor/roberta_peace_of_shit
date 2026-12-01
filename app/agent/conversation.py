@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import logging
 import time
 import random
@@ -23,6 +24,10 @@ class ConversationManager:
         self.read_acknowledge=read_acknowledge
         self.generations = {}
         self.tasks={}; self.versions={}; self.first={}; self.last={}; self.typing_until={}; self.last_read={}; self.read_tasks={}; self.notice_sent_revisions=set(); self.closed=False
+        # Metadata is deliberately process-local: it describes one generation
+        # and is consumed before the corresponding customer send.  It is not
+        # conversation content and must not be persisted as a turn.
+        self._generation_metadata={}
 
     def allowed(self, chat_id, is_private=True, out=False, text='x'):
         return bool(is_private and not out and text and text.strip() and chat_id not in self.config.blocked_chat_ids and (not (self.config.allowed_chat_ids or self.config.restrict_to_allowed_chats) or chat_id in self.config.allowed_chat_ids))
@@ -85,11 +90,22 @@ class ConversationManager:
                 started=time.monotonic()
                 result=await self._generate_recovering(chat_id,batch,revision,current)
                 if result is None:
+                    self._generation_metadata.pop((chat_id,revision),None)
                     if not current() and not self.closed and not self.store.state(chat_id)['bot_paused']:
                         immediate=True
                         continue
                     break
-                log.info('generation completed chat=%s revision=%s elapsed_seconds=%.3f',chat_id,revision,time.monotonic()-started)
+                generation_meta=self._generation_metadata.pop((chat_id,revision),{})
+                generation_meta.setdefault('elapsed_seconds',time.monotonic()-started)
+                log.info(
+                    'generation completed chat=%s revision=%s elapsed_seconds=%.3f attempts=%s '
+                    'timeout_retries=%s background_attempts=%s preparation_cache=%s slow_generation=%s',
+                    chat_id, revision, generation_meta['elapsed_seconds'],
+                    generation_meta.get('attempts',1), generation_meta.get('timeout_retries',0),
+                    generation_meta.get('background_attempts',0),
+                    generation_meta.get('preparation_cache',False),
+                    generation_meta.get('slow_generation',False),
+                )
                 if not current() or result.stale:
                     immediate=True; continue
                 # commit may notify the manager and export a transcript BEFORE
@@ -114,7 +130,12 @@ class ConversationManager:
                 for index,bubble in enumerate(bubbles):
                     if index>0 and not current(): interrupted=True; break
                     try:
-                        delay=min(len(bubble)/60.0,self.config.typing_per_chunk_max_seconds)
+                        delay=0.0 if generation_meta.get('slow_generation') else min(len(bubble)/60.0,self.config.typing_per_chunk_max_seconds)
+                        log.info(
+                            'outgoing bubble chat=%s revision=%s index=%s artificial_typing_delay_seconds=%.3f '
+                            'delay_skipped_after_slow_generation=%s',
+                            chat_id, revision, index, delay, bool(generation_meta.get('slow_generation')),
+                        )
                         try: typing_context=self.typing_action(chat_id,max_seconds=self.config.typing_per_chunk_max_seconds)
                         except TypeError: typing_context=self.typing_action(chat_id)
                         async with typing_context:
@@ -142,32 +163,75 @@ class ConversationManager:
         finally: self.first.pop(chat_id,None)
 
     async def _generate_recovering(self,chat_id,batch,revision,current):
-        attempts=max(1,self.config.max_generation_attempts)
+        # Config owns the policy defaults (one initial call plus one timeout
+        # retry, with no background retries).  Keep reading the values here so
+        # deployments/tests can explicitly override them without changing the
+        # worker's contract.
+        attempts=max(1,int(getattr(self.config,'max_generation_attempts',2)))
+        background_attempts=max(0,int(getattr(self.config,'background_retry_attempts',0)))
         backoffs=(2,6,15)
+        key=(chat_id,revision)
+        metadata=self._generation_metadata.setdefault(key,{
+            'attempts':0,'timeout_retries':0,'background_attempts':0,
+            'preparation_cache':False,'slow_generation':False,
+        })
+        preparation_cache={} if self._supports_preparation_cache() else None
+        metadata['preparation_cache']=preparation_cache is not None
         for attempt in range(attempts):
             if not current() or self.store.state(chat_id)['bot_paused']: return None
+            metadata['attempts']=attempt+1
             try:
-                return await self._generate_timed(chat_id,batch,revision,current)
+                return await self._generate_timed(chat_id,batch,revision,current,preparation_cache,metadata)
             except _Superseded:
                 # Newer input arrived: drop this answer instead of waiting for it.
                 return None
             except asyncio.TimeoutError:
+                metadata['timeout_retries']+=1
+                metadata['slow_generation']=True
                 log.warning('generation timed out chat=%s revision=%s attempt=%s',chat_id,revision,attempt+1)
                 if not current() or self.store.state(chat_id)['bot_paused']: return None
                 if attempt+1<attempts and not await self._retry_pause(chat_id,revision,current,backoffs[min(attempt,len(backoffs)-1)]): return None
-        for attempt in range(max(0,self.config.background_retry_attempts)):
+        for attempt in range(background_attempts):
             if self.closed or self.store.state(chat_id)['bot_paused'] or not current(): return None
+            metadata['background_attempts']=attempt+1
+            metadata['attempts']+=1
+            metadata['slow_generation']=True
             if not await self._retry_pause(chat_id,revision,current,self.config.background_retry_seconds): return None
-            try: return await self._generate_timed(chat_id,batch,revision,current)
+            try: return await self._generate_timed(chat_id,batch,revision,current,preparation_cache,metadata)
             except _Superseded: return None
             except asyncio.TimeoutError: log.warning('background generation timed out chat=%s attempt=%s',chat_id,attempt+1)
         if current() and not self.closed and not self.store.state(chat_id)['bot_paused']:
+            log.warning(
+                'generation exhausted chat=%s revision=%s attempts=%s timeout_retries=%s '
+                'background_attempts=%s preparation_cache=%s',
+                chat_id, revision, metadata.get('attempts', 0),
+                metadata.get('timeout_retries', 0), metadata.get('background_attempts', 0),
+                metadata.get('preparation_cache', False),
+            )
             failures=('Сейчас не удалось закончить проверку, но Ваш вопрос сохранён. Я продолжу, когда появится возможность.',
                       'Проверка пока не завершилась. Ваш вопрос сохранён, и его не нужно отправлять повторно.',
                       'Не получилось проверить информацию сейчас. Вопрос остаётся сохранённым — вернусь к нему при следующем сообщении.')
             try: await self.send_message(chat_id,random.choice(failures))
             except Exception as exc: log.warning('final failure notice failed chat=%s exception=%s',chat_id,type(exc).__name__)
         return None
+
+    def _supports_preparation_cache(self):
+        """Only opt in when runtime.generate declares the exact hook.
+
+        A generic ``**kwargs`` is intentionally not enough: the cache is a
+        small internal contract between this coordinator and a runtime that
+        explicitly supports it.  Older runtimes and test doubles therefore
+        continue receiving their original four arguments.
+        """
+        if not bool(getattr(self.runtime,'supports_preparation_cache',False)):
+            return False
+        try:
+            parameter=inspect.signature(self.runtime.generate).parameters.get('preparation_cache')
+        except (TypeError,ValueError,AttributeError):
+            return False
+        # The hook is intentionally keyword-only: this prevents an older
+        # positional runtime API from silently receiving coordinator state.
+        return parameter is not None and parameter.kind is inspect.Parameter.KEYWORD_ONLY
 
     async def _retry_pause(self,chat_id,revision,current,seconds):
         deadline=time.monotonic()+seconds
@@ -182,8 +246,9 @@ class ConversationManager:
             pending=self.read_tasks.pop(chat_id)
             await asyncio.gather(*pending,return_exceptions=True)
 
-    async def _generate_timed(self,chat_id,batch,revision,current):
-        task=asyncio.create_task(self.runtime.generate(chat_id,batch,revision,current))
+    async def _generate_timed(self,chat_id,batch,revision,current,preparation_cache=None,metadata=None):
+        kwargs={} if preparation_cache is None else {'preparation_cache':preparation_cache}
+        task=asyncio.create_task(self.runtime.generate(chat_id,batch,revision,current,**kwargs))
         self.generations[chat_id]=task
         notice=asyncio.create_task(self._slow_notice(chat_id,revision,current))
         try:
@@ -195,6 +260,8 @@ class ConversationManager:
             if worker is not None and worker.cancelling(): raise
             raise _Superseded()
         finally:
+            if metadata is not None:
+                metadata['slow_generation']=bool(metadata.get('slow_generation') or metadata.get('slow_notice_sent'))
             notice.cancel(); await asyncio.gather(notice,return_exceptions=True)
             if self.generations.get(chat_id) is task: self.generations.pop(chat_id,None)
 
@@ -207,6 +274,7 @@ class ConversationManager:
         last=state.get('hold_notice_at')
         if last is not None and stamp-float(last)<self.config.hold_notice_cooldown_seconds: return
         self.notice_sent_revisions.add(token)
+        self._generation_metadata.setdefault(token,{}).update({'slow_notice_sent':True,'slow_generation':True})
         self.store.db.execute('UPDATE chat_state SET hold_notice_at=?,updated_at=? WHERE chat_id=?',(stamp,utc_now(),chat_id)); self.store.db.commit()
         notices=('Секунду, уточняю детали — скоро вернусь с ответом.','Немного времени, проверяю информацию для Вас.','Сейчас уточню детали и отвечу.');
         try: await self.send_message(chat_id,random.choice(notices))

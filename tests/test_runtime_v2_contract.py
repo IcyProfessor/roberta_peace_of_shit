@@ -42,7 +42,7 @@ async def test_ordinary_turn_is_one_call_with_compact_structured_state():
     state_message = llm.calls[0][0][1]['content']
     payload = json.loads(state_message.split(': ', 1)[1])
     assert payload['customer_state']['country'] == 'CA'
-    assert payload['customer_state']['qualification'] == {'goal': 'math'}
+    assert payload['customer_state'].get('goal') == 'math'
     assert payload['customer_state']['children'][0]['current_grade'] == 6
     assert payload['retrieved_school_knowledge'] == []
     assert payload['retrieval_status'] == 'skipped'

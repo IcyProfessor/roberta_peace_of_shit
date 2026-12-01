@@ -48,12 +48,6 @@ COMMERCIAL_TOOL['function']['description'] = ('Find current verified, exactly ap
 TURN_SUBMISSION_TOOL = tool('submit_turn', {
     'reply': {
         'type':'string','minLength':1,'maxLength':6000,
-        'description': (
-            'Natural, warm, conversational Telegram reply in Russian (feminine gender when speaking in first person). '
-            'Write like a competent EdPalm manager, not an encyclopedia or disclaimer report: state verified product facts '
-            'directly in your own words, never introduce yourself as an AI unless asked, do not dump internal sales stages '
-            'or a list of limitations after every advantage, and answer the current message directly.'
-        ),
     },
     'state_patch': {
         'type':'object',
@@ -63,14 +57,10 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
             'stage': {'type':'string','enum':['entry','qualification','needs','recommendation','objection','decision','handoff','service','closed_won','closed_lost']},
             'request_kind': {'type':'string','enum':['sales','support','information','complaint','mixed']},
             'readiness': {'type':'string','enum':['unknown','exploring','comparing','selected','ready_to_buy','declined']},
-            'lead_temperature': {'type':'string','enum':['cold','warm','hot','support']},
-            'lead_urgency': {'type':'string','enum':['low','normal','high']},
             'last_customer_intent': {'type':['string','null'],'maxLength':500},
-            'next_step': {'type':['string','null'],'maxLength':500},
-            'decision_deadline_raw': {'type':['string','null'],'maxLength':300},
             'active_child_label': {'type':['string','null'],'maxLength':120},
-            'open_questions': {'type':'array','items':S,'maxItems':20,'description':'Unresolved questions or missing scope facts that affect offer selection, pricing or enrollment (e.g. country/market, confirmed last completed grade/documents, exact price for the grade and year). Add newly identified gaps; existing unresolved ones are merged automatically.'},
-            'resolved_open_questions': {'type':'array','items':S,'maxItems':20,'description':'Exact open questions from customer_state.open_questions that the customer answered in this turn.'},
+            'open_questions': {'type':'array','items':S,'maxItems':20},
+            'resolved_open_questions': {'type':'array','items':S,'maxItems':20},
             'objections': {
                 'type':'array',
                 'items':{
@@ -78,7 +68,7 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
                     'properties':{
                         'id':S,'text':S,
                         'status':{'type':'string','enum':['open','answered','returned']},
-                        'child_label':S,'topic':S,'service_type':S,
+                        'child_label':S,
                     },
                     'required':['text','status'],
                     'additionalProperties':False,
@@ -98,10 +88,7 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
                         'completed_grade':{'type':['integer','null']},
                         'attends_local_school':{'type':['boolean','null']},
                         'notes':S,'academic_year':S,'need':S,
-                        'primary_tariff':S,'alternative_tariff':S,'recommendation_reason':S,
-                        'commercial_offer_id':S,
-                        'quoted_amount':{'type':['integer','null']},
-                        'quoted_currency':S,
+                        'primary_tariff':S,'alternative_tariff':S,
                     },
                     'required':['label'],
                     'additionalProperties':False,
@@ -131,34 +118,18 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
             'reason': {'type':'string','maxLength':500},'need': {'type':'string','maxLength':300},
         },'additionalProperties':False,
     },
-    'recommendations': {
-        'type':'array',
-        'items':{
-            'type':'object',
-            'properties':{
-                'child_label': S,'primary_tariff': S,'alternative_tariff': S,
-                'reason': {'type':'string','maxLength':500},'need': {'type':'string','maxLength':300},
-            },
-            'required':['child_label','primary_tariff'],
-            'additionalProperties':False,
-        },
-        'maxItems':10,
-        'description':'Per-child tariff recommendations when the family has multiple children with different grades or needs.',
-    },
     'commercial_claims': {
         'type':'array',
         'items':{
             'type':'object',
             'properties':{
-                'offer_id':S,'promotion_id':S,'payment_plan_id':S,
-                'child_label':S,'tariff':S,'grade':{'type':['integer','null']},
-                'market':S,'academic_year':S,
-                'amount':{'type':['number','null']},'currency':S,'period':S,
+                'offer_id':S,
+                'child_label':S,
             },
+            'required':['offer_id'],
             'additionalProperties':False,
         },
         'maxItems':10,
-        'description':'Structured references to exact record IDs from commercial_lookup (offers or public_prices) for every price, discount or payment plan mentioned in reply.',
     },
     'handoff_proposal': {
         'type':'object','properties':{
@@ -166,16 +137,15 @@ TURN_SUBMISSION_TOOL = tool('submit_turn', {
             'summary': {'type':'string','maxLength':2500},'client_consent': {'type':'boolean'},
             'trigger': {'type':'string','enum':['direct_human_request','ready_to_enroll','after_permission_granted',
                         'complex_case','documents_check','complaint','payment_issue','discount_review','other']},
-            'recommended_manager_action': {'type':'string','maxLength':500},
         },'required':['requested'],'additionalProperties':False,
     },
-}, ['reply','state_patch','recommendation','handoff_proposal'])
+}, ['reply','state_patch','handoff_proposal'])
 TURN_SUBMISSION_TOOL['function']['description'] = (
-    'Return exactly one complete turn: customer-facing reply, confirmed-fact state patch, '
-    'one primary recommendation (optional one alternative), and handoff proposal. '
-    'Do not use this tool to assert an action was executed. Python validates and commits the patch; '
-    'handoff is executed only after consent and is confirmed separately. Keep unresolved objections '
-    'and open questions; explicitly set answered/resolved only when the customer concern was addressed.')
+    'Return exactly one complete turn: a natural customer-facing reply in Russian (feminine first person, '
+    'warm EdPalm manager tone, no AI self-introduction, no limitation lists after each advantage), '
+    'a state patch containing ONLY facts that changed in this turn, a per-child recommendation only when it '
+    'appeared or changed, offer_id references for prices you state, and the handoff proposal. '
+    'Do not assert that an action was executed. Keep unresolved objections and open questions.')
 
 # Legacy tools remain available to compatibility callers and tests.
 TOOLS=[CATALOG_TOOL,COMMERCIAL_TOOL,tool('get_customer_context',{}),UPDATE_TOOL,HANDOFF_TOOL]

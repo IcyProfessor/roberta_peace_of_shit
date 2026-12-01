@@ -73,7 +73,7 @@ def test_runtime_read_tool_result_reaches_model_before_final_answer():
     class Retriever:
         def search(self, query, **kwargs):
             return [{'id':'R001','chunk':{'text':'Оплата и образовательные услуги','title':'Услуги'},'provenance':{'sources':['S01']}}]
-    store=SQLiteStore(':memory:'); llm=LLM(); r=AgentRuntime(store,llm,Retriever())
+    store=SQLiteStore(':memory:'); llm=LLM(); r=AgentRuntime(store,llm,Retriever(),catalog_path=Path('reports/commercial/candidate_catalog.json'))
     result=asyncio.run(r.generate(404,[{'raw_text':'hello','message_id':1}],1,lambda:True))
     # Prose written before a read tool returns is not final: retrieved evidence must reach the model.
     assert result.content=='final' and llm.calls==2

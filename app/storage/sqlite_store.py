@@ -1,5 +1,6 @@
 """Durable per-contact state; synchronous operations on the event-loop thread."""
 import json
+import logging
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -280,7 +281,11 @@ class SQLiteStore:
             supported_child_fields={'current_grade','target_grade','completed_grade','attends_local_school','notes','academic_year','need','primary_tariff','alternative_tariff','recommendation_reason','commercial_offer_id','quoted_amount','quoted_currency'}
             for update in children_updates or []:
                 u = dict(update); label = u.pop('label'); child_id = u.pop('id',None)
-                if set(u)-supported_child_fields: raise ValueError('Unsupported child field')
+                for key in set(u)-supported_child_fields:
+                    # Only identifier-like names enter logs, never supplied values.
+                    field = key if key.isascii() and key.isidentifier() and len(key)<=48 else '<invalid-name>'
+                    logging.getLogger(__name__).warning('unsupported child field=%s',field)
+                    del u[key]
                 if child_id is not None:
                     row = self.db.execute('SELECT label FROM children WHERE id=? AND chat_id=?',(child_id,chat_id)).fetchone()
                     if not row: raise ValueError('Child is not in this chat')

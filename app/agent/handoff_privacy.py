@@ -75,16 +75,56 @@ _FALLBACK = 'Продолжу помогать здесь; если нужно �
 
 
 def sanitize_unconfirmed_handoff_reply(text: str) -> str:
-    """Discard affirmative transfer claims while retaining conditional offers."""
+    """Discard affirmative transfer claims while keeping the original text intact.
+
+    When nothing matches, the input is returned byte-for-byte (no resplitting,
+    no re-joining, no whitespace loss). When a claim is found, only the
+    matching sentence spans are removed; all original spacing, paragraphs and
+    double newlines outside those spans stay untouched.
+    """
     if not text:
         return text
-    kept = []
-    for sentence in re.findall(r'[^.!?\n]+(?:[.!?]+|\n|$)', text):
-        claims = list(_CLAIM.finditer(sentence))
+    pending = _CLAIM.finditer(text)
+    matches = []
+    for m in pending:
         # A refusal such as "не передала" is not a successful transfer claim.
-        affirmative = any(not re.search(r'\bне\s+$', sentence[:m.start()], re.I) for m in claims)
-        future_claim = _FUTURE.search(sentence) and not _OFFER.search(sentence)
-        if not affirmative and not future_claim:
-            kept.append(sentence)
-    result = ''.join(kept).strip()
+        if re.search(r'\bне\s+$', text[max(0, m.start() - 12):m.start()], re.I):
+            continue
+        matches.append(m)
+    for m in _FUTURE.finditer(text):
+        if _OFFER.search(text[max(0, m.start() - 40):m.start() + 120]):
+            continue
+        # Only future claims without a conditional offer are removed.
+        matches.append(m)
+    if not matches:
+        return text
+    # Expand each match to the full sentence span without touching other text.
+    spans = []
+    for m in matches:
+        start = m.start()
+        end = m.end()
+        # Grow to sentence boundaries but never across a paragraph break.
+        while start > 0 and text[start - 1] not in '.!?\n':
+            start -= 1
+        while end < len(text) and text[end] not in '.!?\n':
+            end += 1
+        # Include the trailing terminator if present.
+        if end < len(text) and text[end] in '.!?':
+            end += 1
+        spans.append((max(0, start), min(len(text), end)))
+    spans.sort()
+    merged = []
+    for s, e in spans:
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    # Build result by removing merged spans.
+    pieces = []
+    prev = 0
+    for s, e in merged:
+        pieces.append(text[prev:s])
+        prev = e
+    pieces.append(text[prev:])
+    result = ''.join(pieces).strip()
     return result or _FALLBACK

@@ -1,5 +1,27 @@
 # EdPalm MVP delivery
 
+## V2.3.2: core quality & speed restoration to V2.2 baseline (`4165fc8`) while keeping V2.3.1 commercial, memory & handoff capabilities (2026-12-01)
+
+- **P0 Telegram multi-bubble formatting restored (`app/agent/handoff_privacy.py`):**
+  - `sanitize_unconfirmed_handoff_reply()` now returns the input string **byte-for-byte** when no unconfirmed transfer claim is present, and surgically removes only offending sentence spans without re-joining sentences via `''.join(kept)`. Double newlines (`\n\n`) reach `split_into_bubbles()` intact, restoring natural 2–3 message delivery while keeping short replies short.
+- **P0 Automatic price-list dump removed & deterministic `[[price:ID]]` substitution (`app/agent/runtime.py`, `app/commercial/catalog.py`):**
+  - Removed the sentence-carving and full tariff list fallback from `final_reply()`.
+  - Model replies can reference compact price tokens (`[[price:p1]]`, etc.) from `commercial_lookup`, which `final_reply()` deterministically expands with the verified amount, currency, period, conditional-year note (when year was not yet stated by the customer), and applicability conditions.
+  - `validate_claims()` distinguishes a customer-stated budget (`«мы рассчитывали тысяч на 50»`) from a school price claim, and uses concise topic-specific fallbacks (installments, discounts, prices) instead of dumping all 5 tariffs.
+- **P0 Context-driven commercial lookup & compact model view (`app/agent/runtime.py`):**
+  - On any substantive turn where grade and market are known, compact applicable commercial options are prepared automatically without requiring repeated questions; if `academic_year` is not yet confirmed, the current educational calendar year (`_current_academic_year()`, `2026/2027` in December 2026) is supplied as `conditional_year: true` without persisting it as a confirmed customer fact.
+  - Short replies `"На этот"` and `"текущий"` resolve directly to the current academic year.
+  - Stripped the 43 expired promotions (7,867 chars), raw provenance/hashes, and duplicate structures from the model's `commercial_lookup` (`12,677 -> 400..1,428` chars); expired promotions stay on the validator side unless the customer explicitly asks about a specific promocode.
+- **P0 System prompt restored to V2.2 (`prompts/system.md`):**
+  - Restored Sections 1–5 verbatim from `4165fc8` (`19,587 -> 10,173` chars) and replaced Section 6 with compact rules covering `submit_turn`, `[[price:ID]]`, per-child isolation, manager handoff, and legal precision.
+- **P1 Compact `submit_turn`, compact `customer_state`, and resilient child updates (`app/agent/tools.py`, `app/agent/runtime.py`, `app/storage/sqlite_store.py`):**
+  - Reduced serialized `TURN_SUBMISSION_TOOL` schema from `6,514` to `4,120` chars (vs `3,992` in `4165fc8`).
+  - Added `compact()` projection for `customer_state` in `runtime.generate()` so only non-empty, conversation-essential fields reach the model while full state remains in SQLite.
+  - `SQLiteStore.update_context()` now logs and strips any unsupported extra key in `children_updates` (`unsupported child field=<name>`, identifier-only, no customer data) instead of rejecting valid child fields.
+- **P1 Real-time speed, bounded retries & typing delay (`app/config.py`, `app/agent/conversation.py`, `app/agent/runtime.py`):**
+  - Bounded default generation attempts to `max_generation_attempts=2` (initial + 1 timeout retry) and `background_retry_attempts=0`.
+  - Added per-revision `preparation_cache` (`supports_preparation_cache = True`) so a timeout retry reuses already retrieved RAG results, skipped artificial typing delay after slow generation, and added structured context-size and API-latency logging.
+
 ## V2.3.1: audit remediation — verified public prices (`public_prices`), strict claim & scope validation, redaction & operator CLI (2026-12-01)
 
 - **P0 Commercial skill & intermediate confidence level (`public_prices`):**

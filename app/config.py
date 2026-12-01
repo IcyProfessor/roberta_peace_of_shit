@@ -29,8 +29,8 @@ class Config:
     handoff_username: str | None = None
     slow_notice_seconds: float = 12.0
     hold_notice_cooldown_seconds: float = 300.0
-    max_generation_attempts: int = 3
-    background_retry_attempts: int = 5
+    max_generation_attempts: int = 2
+    background_retry_attempts: int = 0
     background_retry_seconds: float = 60.0
     active_chat_window_seconds: float = 900.0
     active_read_delay_seconds: float = 0.4
