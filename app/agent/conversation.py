@@ -14,6 +14,32 @@ class _Superseded(Exception):
     """A newer input revision cancelled model generation, not the chat worker."""
 
 
+# Transient provider failures eligible for the same bounded retry budget as
+# generation timeouts: HTTP 429/5xx, connection and timeout errors. The
+# OpenAI SDK types are optional (tests may run without the package installed).
+_TRANSIENT_ERROR_NAMES={'InternalServerError','RateLimitError','APIConnectionError','APITimeoutError','APIStatusError'}
+
+
+
+def _is_transient_generation_error(exc):
+    if isinstance(exc,(TimeoutError,ConnectionError,asyncio.TimeoutError)):
+        return True
+    status=getattr(exc,'status_code',None)
+    if status == 429 or (status is not None and status >= 500):
+        return True
+    # SDK error types without a parsed status but known as connection/timeout
+    # failures (APIConnectionError, APITimeoutError).
+    return type(exc).__name__ in ('APIConnectionError','APITimeoutError')
+
+
+class _TransientGenerationError(Exception):
+    """Wrapper marking the original transient provider error for the retry loop."""
+
+    def __init__(self,exc):
+        self.exc=exc
+        super().__init__(type(exc).__name__)
+
+
 @asynccontextmanager
 async def no_typing(chat_id): yield
 
@@ -165,16 +191,16 @@ class ConversationManager:
         finally: self.first.pop(chat_id,None)
 
     async def _generate_recovering(self,chat_id,batch,revision,current):
-        # Config owns the policy defaults (one initial call plus one timeout
-        # retry, with no background retries).  Keep reading the values here so
-        # deployments/tests can explicitly override them without changing the
-        # worker's contract.
+        # Config owns the policy defaults (one initial call plus one retry for
+        # timeouts and transient provider errors, with no background retries).
+        # Keep reading the values here so deployments/tests can explicitly
+        # override them without changing the worker's contract.
         attempts=max(1,int(getattr(self.config,'max_generation_attempts',2)))
         background_attempts=max(0,int(getattr(self.config,'background_retry_attempts',0)))
         backoffs=(2,6,15)
         key=(chat_id,revision)
         metadata=self._generation_metadata.setdefault(key,{
-            'attempts':0,'timeout_retries':0,'background_attempts':0,
+            'attempts':0,'timeout_retries':0,'transient_retries':0,'background_attempts':0,
             'preparation_cache':False,'slow_generation':False,
         })
         preparation_cache={} if self._supports_preparation_cache() else None
@@ -187,6 +213,15 @@ class ConversationManager:
             except _Superseded:
                 # Newer input arrived: drop this answer instead of waiting for it.
                 return None
+            except _TransientGenerationError as exc:
+                # HTTP 429/5xx and connection failures share the timeout budget:
+                # the same bounded attempt loop, no nested retry cycles.
+                metadata['transient_retries']+=1
+                metadata['slow_generation']=True
+                log.warning('transient provider error chat=%s revision=%s attempt=%s exception=%s',
+                            chat_id,revision,attempt+1,type(exc.exc).__name__)
+                if not current() or self.store.state(chat_id)['bot_paused']: return None
+                if attempt+1<attempts and not await self._retry_pause(chat_id,revision,current,backoffs[min(attempt,len(backoffs)-1)]): return None
             except asyncio.TimeoutError:
                 metadata['timeout_retries']+=1
                 metadata['slow_generation']=True
@@ -201,18 +236,21 @@ class ConversationManager:
             if not await self._retry_pause(chat_id,revision,current,self.config.background_retry_seconds): return None
             try: return await self._generate_timed(chat_id,batch,revision,current,preparation_cache,metadata)
             except _Superseded: return None
-            except asyncio.TimeoutError: log.warning('background generation timed out chat=%s attempt=%s',chat_id,attempt+1)
+            except (_TransientGenerationError,asyncio.TimeoutError): log.warning('background generation failed chat=%s attempt=%s',chat_id,attempt+1)
         if current() and not self.closed and not self.store.state(chat_id)['bot_paused']:
             log.warning(
                 'generation exhausted chat=%s revision=%s attempts=%s timeout_retries=%s '
-                'background_attempts=%s preparation_cache=%s',
+                'transient_retries=%s background_attempts=%s preparation_cache=%s',
                 chat_id, revision, metadata.get('attempts', 0),
-                metadata.get('timeout_retries', 0), metadata.get('background_attempts', 0),
+                metadata.get('timeout_retries', 0), metadata.get('transient_retries', 0),
+                metadata.get('background_attempts', 0),
                 metadata.get('preparation_cache', False),
             )
-            failures=('Сейчас не удалось закончить проверку, но Ваш вопрос сохранён. Я продолжу, когда появится возможность.',
-                      'Проверка пока не завершилась. Ваш вопрос сохранён, и его не нужно отправлять повторно.',
-                      'Не получилось проверить информацию сейчас. Вопрос остаётся сохранённым — вернусь к нему при следующем сообщении.')
+            # No promise to return on our own: background retries are disabled by
+            # default. The customer's question stays buffered and is answered on
+            # the next incoming message.
+            failures=('Сейчас на нашей стороне временный сбой и ответить не получилось. Ваш вопрос сохранён — напишите, пожалуйста, любое сообщение, и я продолжу.',
+                      'К сожалению, сейчас не получилось оформить ответ из-за технического сбоя. Ваш вопрос сохранён — напишите, пожалуйста, что-нибудь, и я отвечу.')
             try: await self.send_message(chat_id,random.choice(failures))
             except Exception as exc: log.warning('final failure notice failed chat=%s exception=%s',chat_id,type(exc).__name__)
         return None
@@ -256,12 +294,21 @@ class ConversationManager:
         notice=asyncio.create_task(self._slow_notice(chat_id,revision,current))
         try:
             return await asyncio.wait_for(task,timeout=self.config.generation_timeout_seconds)
+        except asyncio.TimeoutError:
+            raise
         except asyncio.CancelledError:
             # A cancelled inner task means newer input arrived; a cancelled worker
             # means shutdown. Only the first case may continue the loop.
             worker=asyncio.current_task()
             if worker is not None and worker.cancelling(): raise
             raise _Superseded()
+        except Exception as exc:
+            # Distinguish a transient provider error raised INSIDE the generation
+            # task (task finished with that exception) from the coordinator's own
+            # wait_for timeout, which is handled separately above.
+            if task.done() and not task.cancelled() and task.exception() is exc and _is_transient_generation_error(exc):
+                raise _TransientGenerationError(exc) from exc
+            raise
         finally:
             if metadata is not None:
                 elapsed=time.monotonic()-attempt_started

@@ -108,7 +108,7 @@ async def test_A08_buffer_and_retries():
     s,r,out,m=setup()
     async def fail(chat): raise TimeoutError()
     r.hook=fail; await m.enqueue(1,1,'x'); await drain(m)
-    assert s.buffered(1) and len(out)==1 and 'сохранён' in out[0][1].lower()
+    assert s.buffered(1) and len(out)==1 and 'вопрос сохранён' in out[0][1].lower()
     calls=[]
     async def create(**kw):
         calls.append(kw)
@@ -233,7 +233,7 @@ async def test_generation_budget_preserves_pending_batch():
     await asyncio.wait_for(entered.wait(),1)
     await drain(m)
     assert s.buffered(1)[0]['raw_text']=='pending input'
-    assert len(out)==1 and 'сохранён' in out[0][1].lower()
+    assert len(out)==1 and 'вопрос сохранён' in out[0][1].lower()
     assert s.rows('SELECT * FROM conversation_turns')==[]
 
 async def test_default_retry_count_is_zero_but_explicit_value_is_honored():
