@@ -211,4 +211,82 @@ ack = asyncio.run(
 assert len(notified) == 1 and len(files_sent) == 1 and files_sent[0][1] is True
 assert store.state(1)["bot_paused"] == 1
 print("PASS 10: manager notification, history file export, and confirmed ack work")
-print("ALL 10 CHECKS PASSED")
+
+# 11. (§10.1–10.3) Известен 5 класс (в т.ч. прописью «в пятом классе»), неизвестна страна и год, нет рекомендации:
+# модель получает все 5 российских тарифов условно (conditional_market='RU', conditional_year=True),
+# и предположения не записываются в context как подтверждённые факты.
+store_g5 = SQLiteStore(":memory:")
+rt_g5 = AgentRuntime(
+    store_g5,
+    CapturingLLM(
+        "Для пятого класса с наставником подойдёт «Классный»:\n\n[[price:p4]]",
+        patch={"country": "RU", "academic_year": "2026/2027", "children_updates": [{"label": "сын", "current_grade": 5, "academic_year": "2026/2027"}]},
+    ),
+    DummyRetriever(),
+)
+res_g5 = asyncio.run(
+    rt_g5.generate(
+        10,
+        [{"message_id": 1, "raw_text": "У нас сын в пятом классе, сколько у вас стоит обучение с наставником?"}],
+        1,
+        lambda: True,
+    )
+)
+g5_prices = captured["payload"]["commercial_lookup"].get("prices", [])
+assert len(g5_prices) == 5, g5_prices
+assert any(p["name"] == "Классный" and p.get("conditional_market") == "RU" and p.get("conditional_year") is True for p in g5_prices)
+assert "Если планируете поступать на 2026/2027 учебный год и учиться из России: «Классный», 5 класс — 80 000 ₽ за год." in res_g5.content
+asyncio.run(rt_g5.commit(10, [{"message_id": 1, "raw_text": "У нас сын в пятом классе"}], 1, res_g5, lambda: True))
+ctx_g5 = store_g5.context(10)
+assert not ctx_g5.get("country") and not ctx_g5.get("academic_year")
+print("PASS 11: grade 5 without country/year gets all 5 conditional RU tariffs and does not persist assumed country/year")
+
+# 12. (§10.4) Для 9 класса на текущий 2026/2027 учебный год не подставляется цена другого учебного года.
+store_g9 = SQLiteStore(":memory:")
+store_g9.update_context(11, children_updates=[{"label": "сын", "current_grade": 9}])
+rt_g9 = AgentRuntime(
+    store_g9,
+    CapturingLLM("По стоимости перехода в девятом классе посреди учебного года я бы уточнила условия у нашего менеджера."),
+    DummyRetriever(),
+)
+res_g9 = asyncio.run(
+    rt_g9.generate(
+        11,
+        [{"message_id": 1, "raw_text": "Но скажите, сколько это стоит и сможет ли наш ребёнок учиться онлайн?"}],
+        1,
+        lambda: True,
+    )
+)
+assert not captured["payload"]["commercial_lookup"].get("prices"), captured["payload"]["commercial_lookup"]
+print("PASS 12: grade 9 current year has no substituted price from another academic year")
+
+# 13. (§10.5) Чистое приветствие («Доброго вам утра!») обрабатывается локально без RAG и без LLM.
+rag_called = False
+class FailIfRagRetriever:
+    def search(self, *a, **kw):
+        global rag_called
+        rag_called = True
+        raise AssertionError("RAG should not run on pure greeting")
+
+class FailIfLLM:
+    async def complete_agent_step(self, *a, **kw):
+        raise AssertionError("LLM should not run on pure greeting")
+
+rt_greet = AgentRuntime(store_g9, FailIfLLM(), FailIfRagRetriever())
+res_greet = asyncio.run(rt_greet.generate(11, [{"message_id": 2, "raw_text": "Доброго вам утра!"}], 2, lambda: True))
+assert "Доброе утро" in res_greet.content and not rag_called
+batch_greet = [{"message_id": 2, "raw_text": "Доброго вам утра!"}]
+turn_greet = store_g9.begin_delivery(11, 2, batch_greet, res_greet.content, [res_greet.content])
+store_g9.complete_delivery(turn_greet, 11, 2, batch_greet, "sent", 1)
+print("PASS 13: pure greeting 'Доброго вам утра!' answered locally without RAG or LLM")
+res_repeat_greet = asyncio.run(
+    rt_greet.generate(
+        11,
+        [{"message_id": 3, "raw_text": "Доброе утро!"}],
+        3,
+        lambda: True,
+    )
+)
+assert res_repeat_greet.content == "Чем могу помочь?"
+print("PASS 14: repeated greeting in an ongoing conversation does not greet again")
+print("ALL CHECKS PASSED")

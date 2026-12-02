@@ -134,14 +134,23 @@ def test_slow_generation_skips_artificial_bubble_delay(caplog):
         supports_preparation_cache = False
 
         async def generate(self, chat_id, batch, revision, current):
-            await asyncio.sleep(.01)
-            return AgentResult('reply')
+            await asyncio.sleep(.02)
+            return AgentResult(
+                'Первый абзац с подробным ответом родителям о том, как устроена образовательная платформа EdPalm и почему формат с живым наставником помогает ребёнку придерживаться спокойного учебного ритма.\n\n'
+                'Второй абзац с понятным предложением следующего шага для семьи.'
+            )
 
         async def commit(self, chat_id, batch, revision, result, current):
             return result.content
 
     async def run():
         store = SQLiteStore(':memory:')
+        # Pre-populate hold_notice_at so the slow-notice is suppressed by cooldown;
+        # slow_generation must STILL be True based on elapsed duration alone (§6).
+        import time as _t
+        store.state(1)
+        store.db.execute('UPDATE chat_state SET hold_notice_at=? WHERE chat_id=1', (_t.time(),))
+        store.db.commit()
         sent = []
 
         async def send(chat_id, text):
@@ -149,11 +158,11 @@ def test_slow_generation_skips_artificial_bubble_delay(caplog):
 
         manager = ConversationManager(
             store, Runtime(), send,
-            _config(slow_notice_seconds=.001, typing_per_chunk_max_seconds=.2),
+            _config(slow_notice_seconds=.005, hold_notice_cooldown_seconds=300, typing_per_chunk_max_seconds=.2),
         )
         await manager.enqueue(1, 1, 'question')
         await _finish(manager)
-        assert 'reply' in sent
+        assert len(sent) == 2
         await manager.shutdown()
         store.close()
 

@@ -98,10 +98,16 @@ def _project_chunk(row):
 
 # Short greeting/ack/confirmation turns do not need an embedding call or
 # eight product chunks. Substantive questions always retrieve.
+_PURE_GREETING_RE = re.compile(
+    r'^(?:привет(?:ствую|ик)?|здравствуй(?:те)?|здрасте|здрасьте|'
+    r'добр(?:ый|ого|ое)(?:\s+вам)?\s+(?:день|дня|вечер|вечера|утро|утра|ночи)|'
+    r'доброго(?:\s+вам)?\s+времени\s+суток|добрый|хай|салют|ку|hi|hello)[\s!.,?)]*$',
+    re.I,
+)
 _GREETING_RE = re.compile(
     r'^(?:привет(?:ствую|ик)?|здравствуй(?:те)?|здрасте|здрасьте|'
-    r'добр(?:ый|ого|ое)\s+(?:день|дня|вечер|вечера|утро|утра)|'
-    r'доброго\s+времени\s+суток|добрый|хай|салют|ку|hi|hello|'
+    r'добр(?:ый|ого|ое)(?:\s+вам)?\s+(?:день|дня|вечер|вечера|утро|утра|ночи)|'
+    r'доброго(?:\s+вам)?\s+времени\s+суток|добрый|хай|салют|ку|hi|hello|'
     r'пока|до\s+свидания|всего\s+(?:доброго|хорошего)|'
     r'спасибо(?:\s+большое|\s+огромное)?|благодарю|'
     r'окей|ок|хорошо|ладно|понятно|ясно|угу|ага|да|нет)[\s!.,?)]*$',
@@ -170,6 +176,26 @@ def _needs_commercial(text, context=None, history=None):
             return True
     return False
 
+def _pure_greeting_reply(text, history=None):
+    """Fast local reply for obvious pure greetings so they do not wait for LLM or RAG.
+    Substantive messages that merely start with a greeting return None. In an
+    ongoing exchange, avoid greeting the customer a second time."""
+    stripped = re.sub(r'\s+', ' ', (text or '')).strip()
+    if not stripped or not _PURE_GREETING_RE.match(stripped):
+        return None
+    if any(message.get('role') == 'assistant' for message in (history or [])):
+        return 'Чем могу помочь?'
+    low = stripped.casefold()
+    if 'утр' in low:
+        return 'Доброе утро! Чем могу вам помочь?'
+    if 'вечер' in low:
+        return 'Добрый вечер! Чем могу вам помочь?'
+    if 'ноч' in low:
+        return 'Доброй ночи! Чем могу вам помочь?'
+    if 'день' in low or 'дня' in low:
+        return 'Добрый день! Чем могу вам помочь?'
+    return 'Здравствуйте! Чем могу вам помочь?'
+
 def _normalize_market(value):
     if not value or not isinstance(value, str):
         return None
@@ -222,11 +248,23 @@ def _commercial_scope(text, context):
     child_ref=None
     target_children=[]
 
-    # Explicit "N класс" in the current message
+    # Explicit "N класс" in the current message (digit or Russian ordinal word)
     explicit_grade_m=re.search(r'(?<!\d)([1-9]|1[01])\s*(?:-?й\s*)?класс',text or '',re.I)
     if explicit_grade_m:
         grade=int(explicit_grade_m.group(1))
         child_ref=next((c for c in children if (c.get('target_grade') or c.get('current_grade'))==grade), None)
+    else:
+        word_grade_m=re.search(
+            r'\b(перв|втор|трет|четверт|четвёрт|пят|шест|седьм|восьм|девят|десят|одиннадцат)\w*\s+класс',
+            text or '', re.I,
+        )
+        if word_grade_m:
+            word_grades={
+                'перв':1,'втор':2,'трет':3,'четверт':4,'четвёрт':4,
+                'пят':5,'шест':6,'седьм':7,'восьм':8,'девят':9,'десят':10,'одиннадцат':11,
+            }
+            grade=word_grades[word_grade_m.group(1).casefold()]
+            child_ref=next((c for c in children if (c.get('target_grade') or c.get('current_grade'))==grade), None)
 
     if all_children_flag:
         target_children=list(children)
@@ -340,6 +378,8 @@ def _commercial_scope(text, context):
         'grades':grades_list,
         'target_children':target_children,
         'child_requests':child_requests,
+        'explicit_market':explicit_market,
+        'explicit_year':explicit_year,
     }
 
 def _needs_retrieval(text, history):
@@ -500,6 +540,13 @@ class AgentRuntime:
         text='\n'.join(m['raw_text'] for m in batch); context=self.store.context(chat_id)
         history=self.store.history(chat_id)[-8:]
         self._reload_commercial_catalog()
+        # Obvious pure greetings are answered locally: no LLM call, no RAG,
+        # no commercial prelookup. History is already persisted by transport,
+        # and any substantive message (even starting with a greeting) still
+        # goes to the model.
+        greeting_reply=_pure_greeting_reply(text, history)
+        if greeting_reply and len(batch) == 1:
+            return AgentResult(greeting_reply)
         # Retrieve stable school knowledge once before generation. The new runtime
         # consumes the frozen RAG corpus; legacy topic/stage skills are not loaded.
         # The query is built from the current intent plus confirmed facts, not from
@@ -547,15 +594,20 @@ class AgentRuntime:
         selected_expired_promotions=[]
         selected_payment_plans=[]
         price_refs={}
-        if self.commercial_catalog is not None and (_needs_retrieval(text, history) or _needs_commercial(text, context, history)):
+        scope=_commercial_scope(text,context)
+        if self.uses_rag_v2 and self.commercial_catalog is not None and (_needs_retrieval(text, history) or _needs_commercial(text, context, history)):
             now_utc=datetime.now(timezone.utc)
-            scope=_commercial_scope(text,context)
             # Even with no price scope, keep expired codes available to the validator only.
             requests=scope['child_requests'] or [scope['request'] | {'child_label': scope['child_label']}]
             options={}
             for req in requests:
-                assumed=not req.get('academic_year')
-                req=dict(req, academic_year=req.get('academic_year') or _current_academic_year(now_utc))
+                assumed_year=not req.get('academic_year')
+                assumed_market=not req.get('market')
+                req=dict(
+                    req,
+                    market=req.get('market') or 'RU',
+                    academic_year=req.get('academic_year') or _current_academic_year(now_utc),
+                )
                 complete=bool(req.get('grade') and req.get('market'))
                 lookup=lookup_commercial_context(self.commercial_catalog, req if complete else dict(req,grade=-1), now=now_utc)
                 selected_expired_promotions=lookup['expired_promotions']
@@ -566,8 +618,10 @@ class AgentRuntime:
                     for row in lookup[key]:
                         if row not in target: target.append(row)
                 if not rows: continue
-                # Use the established recommendation for ordinary turns; keep all
-                # relevant choices for comparisons and direct tariff mentions.
+                # Use the established recommendation when one is already chosen;
+                # otherwise provide the compact set of applicable tariffs for the
+                # grade and market so the seller can match the family's need
+                # without being starved of the right tariff price (e.g. «Классный»).
                 labels=[word for word in ('базов','классн','персональн','заочн') if word in text.casefold()]
                 if labels:
                     choices=[r for r in rows if any(w in r['name'].casefold() for w in labels)]
@@ -578,17 +632,18 @@ class AgentRuntime:
                     recommendation=profile or context.get('recommendation') or {}
                     names=[recommendation.get(k) for k in ('primary_tariff','alternative_tariff')]
                     preferred=[r for r in rows if r['name'] in names]
-                    choices=preferred or rows[:2]
+                    choices=preferred or rows
                 selected_commercial.extend(r for r in choices if r not in selected_commercial)
                 for row in choices:
                     key=(row['id'],req.get('child_label'))
                     if key in options: continue
                     ref=f'p{len(options)+1}'
-                    price_refs[ref]=(row, req.get('child_label'), assumed)
+                    price_refs[ref]=(row, req.get('child_label'), assumed_year, assumed_market)
                     fields=compact(row,'name grade academic_year currency conditions')
                     fields.update(id=ref,amount=row['price']['amount'],period=row['price']['unit_label'])
                     if row['price'].get('qualifier')=='from': fields['from']=True
-                    if assumed: fields['conditional_year']=True
+                    if assumed_year: fields['conditional_year']=True
+                    if assumed_market: fields['conditional_market']='RU'
                     if req.get('child_label'): fields['child']=req['child_label']
                     options[key]=fields
             if options: commercial_preview['prices']=list(options.values())
@@ -641,14 +696,20 @@ class AgentRuntime:
                 return 'Уточните, пожалуйста, что именно хотите узнать об этом формате.'
 
             def render(match):
-                row, child, assumed=price_refs[match[1]]
+                row, child, assumed_year, assumed_market=price_refs[match[1]]
                 price=row['price']
                 amount=format(price['amount'], ',').replace(',', ' ')
                 currency='₽' if row['currency']=='RUB' else row['currency']
                 qualifier='от ' if price.get('qualifier')=='from' else ''
                 period=price['unit_label']
-                heading=f"«{row['name']}», {row['grade']} класс, {row['academic_year']}"
-                if assumed: heading='Если речь о '+row['academic_year']+' учебном годе: '+f"«{row['name']}», {row['grade']} класс"
+                if assumed_year and assumed_market:
+                    heading=f"Если планируете поступать на {row['academic_year']} учебный год и учиться из России: «{row['name']}», {row['grade']} класс"
+                elif assumed_market:
+                    heading=f"Если планируете учиться из России: «{row['name']}», {row['grade']} класс, {row['academic_year']}"
+                elif assumed_year:
+                    heading=f"Если речь о {row['academic_year']} учебном годе: «{row['name']}», {row['grade']} класс"
+                else:
+                    heading=f"«{row['name']}», {row['grade']} класс, {row['academic_year']}"
                 conditions=' '.join(row.get('conditions') or [])
                 rendered_claims.append({'offer_id':row['id'],'child_label':child})
                 return f'{heading} — {qualifier}{amount} {currency} за {period}.' + (f' {conditions}' if conditions else '')
@@ -684,6 +745,13 @@ class AgentRuntime:
                     result.content='Не удалось корректно подготовить ответ. Попробуйте, пожалуйста, повторить вопрос.'
                     return result
                 patch=dict(patch)
+                if not scope['explicit_market'] and not context.get('country'):
+                    patch.pop('country', None)
+                if not scope['explicit_year'] and not context.get('academic_year'):
+                    patch.pop('academic_year', None)
+                    for c in list(patch.get('children_updates') or []):
+                        if isinstance(c, dict):
+                            c.pop('academic_year', None)
                 if urgent_turn or context.get('lead_urgency')=='high':
                     patch['lead_urgency']='high'
                 if rel_deadline_raw and not patch.get('decision_deadline_raw'):

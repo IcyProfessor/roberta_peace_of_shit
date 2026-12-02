@@ -34,7 +34,7 @@ async def test_ordinary_turn_is_one_call_with_compact_structured_state():
     llm, retriever = FinalLLM(), V2Retriever()
 
     result = await AgentRuntime(store, llm, retriever).generate(
-        101, [{'message_id': 1, 'raw_text': 'Здравствуйте'}], 1, lambda: True)
+        101, [{'message_id': 1, 'raw_text': 'Спасибо большое!'}], 1, lambda: True)
 
     assert result.content == 'Здравствуйте! Чем могу помочь?'
     assert len(llm.calls) == 1

@@ -97,6 +97,8 @@ class ConversationManager:
                     break
                 generation_meta=self._generation_metadata.pop((chat_id,revision),{})
                 generation_meta.setdefault('elapsed_seconds',time.monotonic()-started)
+                if generation_meta['elapsed_seconds']>self.config.slow_notice_seconds:
+                    generation_meta['slow_generation']=True
                 log.info(
                     'generation completed chat=%s revision=%s elapsed_seconds=%.3f attempts=%s '
                     'timeout_retries=%s background_attempts=%s preparation_cache=%s slow_generation=%s',
@@ -247,6 +249,7 @@ class ConversationManager:
             await asyncio.gather(*pending,return_exceptions=True)
 
     async def _generate_timed(self,chat_id,batch,revision,current,preparation_cache=None,metadata=None):
+        attempt_started=time.monotonic()
         kwargs={} if preparation_cache is None else {'preparation_cache':preparation_cache}
         task=asyncio.create_task(self.runtime.generate(chat_id,batch,revision,current,**kwargs))
         self.generations[chat_id]=task
@@ -261,7 +264,12 @@ class ConversationManager:
             raise _Superseded()
         finally:
             if metadata is not None:
-                metadata['slow_generation']=bool(metadata.get('slow_generation') or metadata.get('slow_notice_sent'))
+                elapsed=time.monotonic()-attempt_started
+                metadata['slow_generation']=bool(
+                    metadata.get('slow_generation')
+                    or metadata.get('slow_notice_sent')
+                    or elapsed>self.config.slow_notice_seconds
+                )
             notice.cancel(); await asyncio.gather(notice,return_exceptions=True)
             if self.generations.get(chat_id) is task: self.generations.pop(chat_id,None)
 
